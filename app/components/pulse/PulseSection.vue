@@ -12,6 +12,7 @@ const appLink = resolveComponent('NuxtLink');
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
 const panel = useTemplateRef<HTMLElement>('panel');
+const { isRouteTransitioning } = useRouteTransitionState();
 
 // The request can settle after the app shell has already handed off to Pulse.
 // Reconcile this swap once instead of retargeting on every descendant mutation.
@@ -19,11 +20,11 @@ watch(
   () => props.loading,
   async (loading) => {
     const root = panel.value;
-    if (!root || root.closest('[inert]') || document.hidden || prefersReducedMotion()) return;
+    if (!root || isRouteTransitioning.value || root.closest('[inert]') || document.hidden || prefersReducedMotion()) return;
 
     const previous = captureLayoutHandoff(root);
     await nextTick();
-    if (panel.value === root && props.loading === loading) playLayoutHandoff(root, previous);
+    if (panel.value === root && props.loading === loading && !isRouteTransitioning.value) playLayoutHandoff(root, previous);
   },
 );
 onBeforeUnmount(() => cancelLayoutHandoff(panel.value));
@@ -106,15 +107,7 @@ const updatedLabel = computed(() => {
             </UiAction>
           </template>
         </UiEmptyState>
-      </Transition>
-
-      <Transition name="pulse-state">
-        <div
-          v-show="loading || pulse.source !== 'unavailable'"
-          class="pulse-panel__body"
-          :inert="!loading && pulse.source === 'unavailable'"
-          :aria-hidden="!loading && pulse.source === 'unavailable'"
-        >
+        <div v-else class="pulse-panel__body">
           <PulseContributionLandscape :contributions="pulse.contributions" :loading="loading" />
           <PulseContributionProjects
             :commits="pulse.recentCommits"

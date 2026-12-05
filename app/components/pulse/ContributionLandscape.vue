@@ -34,9 +34,9 @@ const CHART_MOTION_DEFAULTS = {
 const activeTooltip = shallowRef<DayTooltip | null>(null);
 const chartScroller = ref<HTMLElement | null>(null);
 const chartEdgeOffset = ref(0);
-const chartScrollerStyle = computed(() => ({
-  '--contribution-edge-offset': `${String(chartEdgeOffset.value)}px`,
-}));
+const chartScrollerStyle = computed(() =>
+  chartEdgeOffset.value === 0 ? undefined : { '--contribution-edge-transform': `translateX(${chartEdgeOffset.value}px)` },
+);
 let chartPointerSession: ChartPointerSession | null = null;
 let chartMotionFrame: number | undefined;
 let latestAlignmentFrame: number | undefined;
@@ -474,16 +474,7 @@ onBeforeUnmount(() => {
           @before-enter="($event as HTMLElement).inert = false"
         >
           <div v-if="loading" key="loading" v-bind="presence('fade')" class="contribution-card__loading-chart" aria-hidden="true">
-            <div class="contribution-card__skeleton-grid">
-              <UiSkeleton
-                v-for="cell in 371"
-                :key="cell"
-                variant="rect"
-                effect="none"
-                radius="min(var(--radius-xs), 25%)"
-                class="contribution-card__skeleton-cell"
-              />
-            </div>
+            <UiSkeleton class="contribution-card__chart-placeholder" variant="rect" />
             <span class="contribution-card__legend contribution-card__legend--chart">
               {{ t('pulse.landscape.less') }}
               <i v-for="level in 5" :key="level" :class="`level-${level - 1}`" />
@@ -611,7 +602,7 @@ onBeforeUnmount(() => {
 .contribution-card__chart { container-type: inline-size; display: grid; min-width: 0; align-content: center; overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0 0.4rem; scroll-behavior: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-y; user-select: none; contain: paint; }
 /* Keep the scroll extent fixed while only the clipped inner content rebounds. */
 .contribution-card__chart-content { --pulse-heatmap-cell-size: clamp(0.68rem, calc((100cqi - 52 * var(--pulse-heatmap-cell-gap) - 1px) / 53), 0.98rem); display: grid; width: max-content; min-width: 100%; overflow: clip; }
-.contribution-card__chart-content > .loading-swap { transform: translate3d(var(--contribution-edge-offset, 0px), 0, 0); }
+.contribution-card__chart-content > .loading-swap { transform: var(--contribution-edge-transform, none); }
 /* 热力图单格尺寸有上限，不再让少量周数通过 1fr 撑满整行；
    全年数据保持接近原有密度，recent 降级态则按真实周数右对齐，窄屏继续横向滚动。 */
 .contribution-card__months, .contribution-grid { --contribution-gap: var(--pulse-heatmap-cell-gap); --contribution-cell-size: var(--pulse-heatmap-cell-size); }
@@ -626,10 +617,8 @@ onBeforeUnmount(() => {
   .contribution-card__legend--header { display: flex; }
   .contribution-card__legend--chart { display: none; }
 }
-.contribution-card__loading-chart { --contribution-columns: 53; --contribution-gap: var(--pulse-heatmap-cell-gap); --contribution-cell-size: var(--pulse-heatmap-cell-size); --contribution-grid-width: calc(var(--contribution-columns) * var(--contribution-cell-size) + (var(--contribution-columns) - 1) * var(--contribution-gap)); display: grid; min-width: 0; align-content: center; gap: 0; }
-/* 容器保持透明，只显示互相分离的静态格子；避免背景填满间隙后黏成灰色整块。 */
-.contribution-card__skeleton-grid { display: grid; width: 100%; min-width: var(--contribution-grid-width); grid-auto-flow: column; grid-template-columns: repeat(var(--contribution-columns), var(--contribution-cell-size)); grid-template-rows: repeat(7, auto); justify-content: end; gap: var(--contribution-gap); }
-.contribution-card__skeleton-cell { min-width: 0; height: auto; aspect-ratio: 1; }
+.contribution-card__loading-chart { display: grid; min-width: 0; align-content: center; }
+.contribution-card__chart-placeholder { height: calc(7 * var(--pulse-heatmap-cell-size) + 6 * var(--pulse-heatmap-cell-gap)); }
 .contribution-card__loading-chart > .contribution-card__legend--chart { margin-top: 0.5rem; }
 .contribution-day { display: block; aspect-ratio: 1; border: 0; border-radius: min(var(--radius-xs), 25%); padding: 0; cursor: pointer; transition: filter var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
 .contribution-day:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 48%, transparent); transform: translateY(-1px); }

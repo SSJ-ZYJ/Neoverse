@@ -32,23 +32,23 @@
     "@neoverse-ui/tailwind": "^0.4.0",
     "@neoverse-ui/tokens": "^0.4.0",
     "@neoverse-ui/vue": "^0.5.0",
-    "@nuxtjs/i18n": "^10.7.0",
-    "nuxt": "^4.7.0"
+    "@nuxtjs/i18n": "^10.8.0",
+    "nuxt": "^4.7.1"
   },
   "overrides": {
     "@neoverse-ui/overlay-runtime": "^0.4.0",
-    "vue-router": "5.5.1"
+    "vue-router": "5.6.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@types/node": "^26.6.11",
-    "@iconify-json/lucide": "^1.2.160",
-    "@iconify-json/simple-icons": "^1.2.104",
-    "@playwright/test": "1.65.1",
+    "@iconify-json/lucide": "^1.2.164",
+    "@iconify-json/simple-icons": "^1.2.105",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "unplugin-icons": "^24.0.0",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.4.0"
   }
 }

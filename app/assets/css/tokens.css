@@ -83,7 +83,6 @@
   --intro-caption-rule-color: color-mix(in srgb, var(--neoverse-color-white) 48%, transparent);
   --intro-caption-rule-end-color: color-mix(in srgb, var(--neoverse-color-white) 72%, transparent);
   --intro-scrim-opacity: 0.84;
-  --motion-card-entry-blur: var(--neoverse-motion-bloom-blur);
   --motion-card-entry-distance: var(--neoverse-motion-distance-mid);
   --motion-card-entry-scale: var(--neoverse-motion-page-depth-out-scale);
   --motion-reduced-feedback: 180ms;

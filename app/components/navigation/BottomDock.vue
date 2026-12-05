@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { animateAppearanceChange } from '@neoverse-ui/motion';
+import {
+  animateLayoutWidths,
+  captureLayoutWidths,
+  type LayoutWidthAnimation,
+  type LayoutWidthSample,
+  prefersReducedMotion,
+} from '@neoverse-ui/motion';
 import { UiDock, UiNavigationItem, UiSegmentedControl } from '@neoverse-ui/vue';
 import type { Component } from 'vue';
 import type { ViewId } from '#shared/constants';
@@ -42,14 +48,59 @@ async function navigateFromDock(event: MouseEvent, item: (typeof navItems)[numbe
 
 const { t, locale, setLocale, locales } = useI18n();
 const route = useRoute();
-const alternateLocale = computed(() => (locale.value === 'en' ? 'zh-CN' : 'en'));
+type LocaleCode = 'en' | 'zh-CN';
+const currentLocale = computed<LocaleCode>(() => (locale.value === 'zh-CN' ? 'zh-CN' : 'en'));
+const alternateLocale = computed(() => (currentLocale.value === 'en' ? 'zh-CN' : 'en'));
+
 const compactNavigation = ref(false);
+const dockLinks = useTemplateRef<InstanceType<typeof UiNavigationItem>[]>('dockLinks');
+const dockWidthsMoving = ref(false);
+let dockWidthSamples: LayoutWidthSample[] | undefined;
+let dockWidthMotion: LayoutWidthAnimation | undefined;
 let compactNavigationQuery: MediaQueryList | undefined;
 const compactBreakpointToken = '--dock-compact-breakpoint';
 
+function cancelDockWidthMotion() {
+  dockWidthMotion?.cancel();
+  dockWidthMotion = undefined;
+  dockWidthSamples = undefined;
+  dockWidthsMoving.value = false;
+}
+
 function updateCompactNavigation(query: MediaQueryList | MediaQueryListEvent) {
+  if (compactNavigation.value !== query.matches) cancelDockWidthMotion();
   compactNavigation.value = query.matches;
 }
+
+watch(currentLocale, () => {
+  // Sample the visible widths before canceling an interrupted run.
+  const widths =
+    dockLinks.value && !compactNavigation.value && !prefersReducedMotion()
+      ? captureLayoutWidths(dockLinks.value.map((link) => link.$el as Element))
+      : undefined;
+  cancelDockWidthMotion();
+  if (!widths?.length) return;
+
+  dockWidthSamples = widths;
+  dockWidthsMoving.value = true;
+});
+
+watch(
+  currentLocale,
+  () => {
+    if (!dockWidthSamples) return;
+
+    // Start after Vue patches the labels but before the Dock's observers can
+    // measure their unanimated destination widths.
+    const motion = animateLayoutWidths(dockWidthSamples);
+    dockWidthSamples = undefined;
+    dockWidthMotion = motion;
+    void motion.finished.then(() => {
+      if (dockWidthMotion === motion) cancelDockWidthMotion();
+    });
+  },
+  { flush: 'post' },
+);
 
 onMounted(() => {
   const compactBreakpoint = getComputedStyle(document.documentElement).getPropertyValue(compactBreakpointToken).trim();
@@ -63,6 +114,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  cancelDockWidthMotion();
   compactNavigationQuery?.removeEventListener('change', updateCompactNavigation);
 });
 
@@ -75,26 +127,24 @@ const languageOptions = computed(() =>
     }),
   })),
 );
-type LocaleCode = 'en' | 'zh-CN';
-const requestedLocale = ref<LocaleCode>(locale.value === 'zh-CN' ? 'zh-CN' : 'en');
+const pendingLocale = shallowRef<LocaleCode>();
+const requestedLocale = computed(() => pendingLocale.value ?? currentLocale.value);
 
-watch(locale, (next) => {
-  requestedLocale.value = next === 'zh-CN' ? 'zh-CN' : 'en';
-});
-
-// Keep the appearance transition while i18n changes the actual localized URL.
-function selectLocale(value: string) {
+async function selectLocale(value: string) {
   if ((value !== 'en' && value !== 'zh-CN') || value === requestedLocale.value) return;
-  requestedLocale.value = value;
-  void animateAppearanceChange(
-    async () => {
-      await setLocale(value);
-      await nextTick();
-    },
-    { kind: 'locale' },
-  ).catch(() => {
-    requestedLocale.value = locale.value === 'zh-CN' ? 'zh-CN' : 'en';
-  });
+  const switching = pendingLocale.value !== undefined;
+  pendingLocale.value = value;
+  if (switching) return;
+
+  try {
+    while (requestedLocale.value !== currentLocale.value) {
+      const target = requestedLocale.value;
+      await setLocale(target);
+      if (requestedLocale.value === target) break;
+    }
+  } finally {
+    pendingLocale.value = undefined;
+  }
 }
 </script>
 
@@ -104,11 +154,14 @@ function selectLocale(value: string) {
     scale="md"
     :compact="compactNavigation"
     class="bottom-dock"
+    :class="{ 'bottom-dock--widths-moving': dockWidthsMoving }"
+    data-size-motion-ignore
     :aria-label="t('nav.aria')"
   >
     <UiNavigationItem
       v-for="item in navItems"
       :key="item.id"
+      ref="dockLinks"
       :as="appLink"
       :to="localizedPath(item.path, locale === 'zh-CN' ? 'zh-CN' : 'en')"
       :label="t(`nav.${item.id}`)"
@@ -143,6 +196,8 @@ function selectLocale(value: string) {
 .bottom-dock {
   pointer-events: auto;
 }
+/* During reflow the selection plate follows the active item directly. */
+.bottom-dock--widths-moving { --neoverse-control-surface-indicator-duration: 0ms; }
 .bottom-dock__locale-fallback { color: inherit; }
 :global(html.neoverse-boot-active .bottom-dock__locale-fallback) { display: none; }
 :global(html:not(.neoverse-boot-active) .bottom-dock__language) { display: none; }
