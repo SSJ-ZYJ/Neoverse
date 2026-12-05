@@ -3,7 +3,11 @@
 ## Route and index contract
 
 The English routes are unprefixed, while Simplified Chinese uses `/zh-CN`.
-The URL, not browser preferences or cookies, determines the language.
+On a visitor's first request, the bare home route `/` chooses the language
+from the browser/system preference (`Accept-Language`, then `navigator.language`)
+and remembers it in the `neoverse_locale` cookie, so later visits and manual
+switches keep the chosen language. Prefixed URLs and deep links always serve
+their own language, keeping shared and indexed URLs stable.
 Register canonical, indexable pages in `INDEXABLE_PATHS` in `shared/seo.ts`;
 this list is deliberately independent of navigation. HTML and sitemap share
 the same `pageAlternates` helper. `usePageSeo` emits canonical links, reciprocal alternate links,

@@ -10,6 +10,7 @@ for (const legacy of [true, false]) {
   });
   try {
     const page = await browser.newPage({
+      locale: 'en-US',
       viewport: { width: 1272, height: 848 },
       deviceScaleFactor: 1.5,
     });

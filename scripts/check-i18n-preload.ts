@@ -5,7 +5,7 @@ const base = process.env.NEOVERSE_TEST_URL ?? 'http://localhost:3000/';
 const browser = await chromium.launch();
 
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ locale: 'en-US' });
   const localeResponses: { locale: string; finishedAt: number }[] = [];
   page.on('requestfinished', (request) => {
     const url = new URL(request.url());

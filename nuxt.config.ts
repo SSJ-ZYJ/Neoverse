@@ -259,8 +259,15 @@ export default defineNuxtConfig({
       httpCacheDuration: 31_536_000,
     },
     strategy: 'prefix_except_default',
-    // A URL always serves its own language, independent of cookies or request headers.
-    detectBrowserLanguage: false,
+    // On a first visit, the bare home route follows the browser/system language.
+    // The choice is stored in `neoverse_locale`; prefixed URLs and deep links
+    // keep serving their own language so shared and indexed links stay stable.
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'neoverse_locale',
+      redirectOn: 'root',
+      fallbackLocale: 'en',
+    },
   },
   vite: {
     optimizeDeps: {

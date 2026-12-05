@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 try {
   const context = await browser.newContext({
     javaScriptEnabled: false,
-    extraHTTPHeaders: { 'Accept-Language': 'zh-CN' },
+    locale: 'en-US',
   });
   const page = await context.newPage();
   const robots = await context.request.get(new URL('/robots.txt', base).href);
@@ -170,6 +170,22 @@ try {
   assert.equal((await context.request.get(new URL('/not-a-real-neoverse-page', base).href)).status(), 404);
   await context.close();
 
+  const detection = await browser.newContext({ javaScriptEnabled: false, locale: 'zh-CN' });
+  const detected = await detection.newPage();
+  await detected.goto(new URL('/', base).href, { waitUntil: 'domcontentloaded' });
+  assert.equal(new URL(detected.url()).pathname, '/zh-CN', 'First visit should follow the system language');
+  assert.equal(await detected.locator('html').getAttribute('lang'), 'zh-CN');
+  assert.equal(
+    (await detection.cookies()).find((cookie) => cookie.name === 'neoverse_locale')?.value,
+    'zh-CN',
+    'The detected language should be remembered',
+  );
+  await detection.addCookies([{ name: 'neoverse_locale', value: 'en', url: base }]);
+  await detected.goto(new URL('/', base).href, { waitUntil: 'domcontentloaded' });
+  assert.equal(new URL(detected.url()).pathname, '/', 'A remembered language should win over detection');
+  await detection.close();
+  console.log('First-visit language detection and cookie preference pass.');
+
   const failedHydration = await browser.newContext();
   const fallback = await failedHydration.newPage();
   await fallback.route('**/_nuxt/**', (route) =>
@@ -198,6 +214,11 @@ try {
   await live.waitForURL((url) => url.pathname === '/focus');
   await live.waitForFunction(() => document.documentElement.lang === 'en');
   await live.locator('main h1').filter({ hasText: 'Current Focus' }).waitFor();
+  assert.equal(
+    (await interactive.cookies()).find((cookie) => cookie.name === 'neoverse_locale')?.value,
+    'en',
+    'A manual language switch should be remembered',
+  );
   await live.waitForFunction(
     () =>
       document.querySelector('link[rel=canonical]')?.getAttribute('href')?.endsWith('/focus') &&
