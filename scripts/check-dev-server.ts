@@ -1,6 +1,6 @@
 const base = process.env.NEOVERSE_TEST_URL ?? 'http://localhost:3000/';
 
-for (const route of ['/', '/projects', '/focus', '/pulse', '/design']) {
+for (const route of ['/', '/projects', '/focus', '/pulse']) {
   const url = new URL(route, base);
   const response = await fetch(url, {
     headers: { Accept: 'text/html' },

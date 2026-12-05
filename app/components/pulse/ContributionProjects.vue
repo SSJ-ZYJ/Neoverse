@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiCard, UiSkeleton } from '@neoverse-ui/vue';
+import { presence, UiCard, UiEmptyState, UiProgress, UiSkeleton, UiTag } from '@neoverse-ui/vue';
 import type { GithubPulse, RecentCommit } from '#shared/types/github';
 
 const props = defineProps<{
@@ -58,43 +58,50 @@ const formatPercentage = (ratio: number) =>
     <UiCard as="section" surface="glass-elevated" class="activity-column" aria-labelledby="recent-commits-title">
       <h3 id="recent-commits-title">{{ t('pulse.projects.commitsTitle') }}</h3>
       <div class="loading-swap">
-      <Transition
-        name="loading-swap"
-        @before-leave="($event as HTMLElement).inert = true"
-        @before-enter="($event as HTMLElement).inert = false"
-      >
-      <div v-if="loading" class="activity-list" aria-hidden="true">
-        <div v-for="row in 3" :key="row" class="activity-row activity-row--skeleton">
-          <UiSkeleton variant="circle" width="0.58rem" height="0.58rem" class="activity-row__skeleton-dot" />
-          <span class="activity-row__copy">
-            <UiSkeleton variant="text" width="85%" />
-            <UiSkeleton variant="text" width="48%" />
-          </span>
-        </div>
-      </div>
-      <ul v-else-if="commits.length" class="activity-list">
-        <li v-for="commit in commits.slice(0, 3)" :key="commit.id">
-          <a
-            class="activity-row"
-            :href="commit.url"
-            target="_blank"
-            rel="noreferrer"
-            :aria-label="t('pulse.projects.viewCommit', { message: commit.message })"
-          >
-            <span class="activity-row__dot activity-row__dot--commit" aria-hidden="true" />
-            <span class="activity-row__copy">
-              <strong>{{ commit.message }}</strong>
-              <small class="activity-row__meta">
-                <span>{{ commit.repository }}</span>
-                <time :datetime="commit.date">{{ relativeTime(commit.date) }}</time>
-              </small>
-            </span>
-            <span class="activity-row__external" aria-hidden="true">↗</span>
-          </a>
-        </li>
-      </ul>
-      <p v-else class="activity-empty">{{ t('pulse.projects.emptyCommits') }}</p>
-      </Transition>
+        <Transition
+          name="nv"
+          @before-leave="($event as HTMLElement).inert = true"
+          @before-enter="($event as HTMLElement).inert = false"
+        >
+          <div v-if="loading" key="commits-loading" v-bind="presence('fade')" class="activity-list" aria-hidden="true">
+            <div v-for="row in 3" :key="row" class="activity-row activity-row--skeleton">
+              <UiSkeleton variant="circle" width="0.58rem" height="0.58rem" class="activity-row__skeleton-dot" />
+              <span class="activity-row__copy">
+                <UiSkeleton variant="text" width="85%" />
+                <UiSkeleton variant="text" width="48%" />
+              </span>
+            </div>
+          </div>
+          <ul v-else-if="commits.length" key="commits-data" v-bind="presence('fade')" class="activity-list">
+            <li v-for="commit in commits.slice(0, 3)" :key="commit.id">
+              <a
+                class="activity-row"
+                :href="commit.url"
+                target="_blank"
+                rel="noreferrer"
+                :aria-label="t('pulse.projects.viewCommit', { message: commit.message })"
+              >
+                <span class="activity-row__dot activity-row__dot--commit" aria-hidden="true" />
+                <span class="activity-row__copy">
+                  <strong>{{ commit.message }}</strong>
+                  <small class="activity-row__meta">
+                    <UiTag size="sm">{{ commit.repository }}</UiTag>
+                    <time :datetime="commit.date">{{ relativeTime(commit.date) }}</time>
+                  </small>
+                </span>
+                <span class="activity-row__external" aria-hidden="true">↗</span>
+              </a>
+            </li>
+          </ul>
+          <UiEmptyState
+            v-else
+            key="commits-empty"
+            v-bind="presence('fade')"
+            class="activity-empty"
+            variant="compact"
+            :title="t('pulse.projects.emptyCommits')"
+          />
+        </Transition>
       </div>
     </UiCard>
 
@@ -105,81 +112,94 @@ const formatPercentage = (ratio: number) =>
       </header>
 
       <div class="loading-swap">
-      <Transition
-        name="loading-swap"
-        @before-leave="($event as HTMLElement).inert = true"
-        @before-enter="($event as HTMLElement).inert = false"
-      >
-      <div v-if="loading" key="pulse-projects-loading">
-        <!-- 静态文案直接展示，只为未知数值占位，避免满屏碎块。 -->
-        <dl class="repository-metrics" aria-hidden="true">
-          <div>
-            <dt>{{ t('pulse.repositoryPulse.activeRepositories') }}</dt>
-            <dd><UiSkeleton variant="title" width="3.5rem" height="var(--text-display-sm)" /></dd>
-          </div>
-          <div>
-            <dt>{{ t(repositoryPulse.scope === 'search' ? 'pulse.repositoryPulse.publicCommits' : 'pulse.repositoryPulse.commitContributions') }}</dt>
-            <dd><UiSkeleton variant="title" width="3.5rem" height="var(--text-display-sm)" /></dd>
-          </div>
-        </dl>
-        <div class="repository-distribution" aria-hidden="true">
-          <h4>{{ t('pulse.repositoryPulse.mostActive') }}</h4>
-          <ul>
-            <li v-for="(row, index) in 3" :key="index">
-              <UiSkeleton variant="text" :width="`${[58, 34, 44][index]}%`" />
-              <UiSkeleton
-                variant="rect"
-                :width="`${[88, 62, 74][index]}%`"
-                height="0.32rem"
-                radius="var(--radius-pill)"
-              />
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      <div v-else-if="repositoryPulse.scope !== 'unavailable'" key="pulse-projects-data">
-        <dl class="repository-metrics">
-          <div>
-            <dt>{{ t('pulse.repositoryPulse.activeRepositories') }}</dt>
-            <dd>{{ formatNumber(repositoryPulse.activeRepositories) }}</dd>
-          </div>
-          <div>
-            <dt>{{ t(repositoryPulse.scope === 'search' ? 'pulse.repositoryPulse.publicCommits' : 'pulse.repositoryPulse.commitContributions') }}</dt>
-            <dd>{{ formatNumber(repositoryPulse.totalContributions) }}</dd>
-          </div>
-        </dl>
-
-        <div class="repository-distribution">
-          <h4>{{ t('pulse.repositoryPulse.mostActive') }}</h4>
-          <ul v-if="repositoryDistribution.length">
-            <li v-for="repository in repositoryDistribution" :key="repository.key">
-              <div class="repository-distribution__label">
-                <a
-                  v-if="repository.url"
-                  :href="repository.url"
-                  target="_blank"
-                  rel="noreferrer"
-                >{{ repository.label }}</a>
-                <span v-else>{{ repository.label }}</span>
-                <span>{{ formatPercentage(repository.ratio) }}</span>
+        <Transition
+          name="nv"
+          @before-leave="($event as HTMLElement).inert = true"
+          @before-enter="($event as HTMLElement).inert = false"
+        >
+          <div v-if="loading" key="pulse-projects-loading" v-bind="presence('fade')">
+            <!-- 静态文案直接展示，只为未知数值占位，避免满屏碎块。 -->
+            <dl class="repository-metrics" aria-hidden="true">
+              <div>
+                <dt>{{ t('pulse.repositoryPulse.activeRepositories') }}</dt>
+                <dd><UiSkeleton variant="title" width="3.5rem" height="var(--text-display-sm)" /></dd>
               </div>
-              <span class="repository-distribution__track" aria-hidden="true">
-                <i :style="{ width: `${String(repository.ratio * 100)}%` }" />
-              </span>
-            </li>
-          </ul>
-          <p v-else class="repository-distribution__empty">{{ t('pulse.repositoryPulse.empty') }}</p>
-        </div>
-        <p v-if="repositoryPulse.scope === 'search'" class="repository-pulse__source">
-          {{ t('pulse.repositoryPulse.searchNote') }}
-        </p>
-      </div>
+              <div>
+                <dt>{{ t(repositoryPulse.scope === 'search' ? 'pulse.repositoryPulse.publicCommits' : 'pulse.repositoryPulse.commitContributions') }}</dt>
+                <dd><UiSkeleton variant="title" width="3.5rem" height="var(--text-display-sm)" /></dd>
+              </div>
+            </dl>
+            <div class="repository-distribution" aria-hidden="true">
+              <h4>{{ t('pulse.repositoryPulse.mostActive') }}</h4>
+              <ul>
+                <li v-for="(row, index) in 3" :key="index">
+                  <UiSkeleton variant="text" :width="`${[58, 34, 44][index]}%`" />
+                  <UiSkeleton
+                    variant="rect"
+                    :width="`${[88, 62, 74][index]}%`"
+                    height="var(--neoverse-progress-track-size-sm)"
+                    radius="var(--radius-pill)"
+                  />
+                </li>
+              </ul>
+            </div>
+          </div>
 
-      <p v-else class="activity-empty repository-pulse__unavailable">
-        {{ t('pulse.repositoryPulse.unavailable') }}
-      </p>
-      </Transition>
+          <div v-else-if="repositoryPulse.scope !== 'unavailable'" key="pulse-projects-data" v-bind="presence('fade')">
+            <dl class="repository-metrics">
+              <div>
+                <dt>{{ t('pulse.repositoryPulse.activeRepositories') }}</dt>
+                <dd>{{ formatNumber(repositoryPulse.activeRepositories) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t(repositoryPulse.scope === 'search' ? 'pulse.repositoryPulse.publicCommits' : 'pulse.repositoryPulse.commitContributions') }}</dt>
+                <dd>{{ formatNumber(repositoryPulse.totalContributions) }}</dd>
+              </div>
+            </dl>
+
+            <div class="repository-distribution">
+              <h4>{{ t('pulse.repositoryPulse.mostActive') }}</h4>
+              <ul v-if="repositoryDistribution.length">
+                <li v-for="repository in repositoryDistribution" :key="repository.key">
+                  <div class="repository-distribution__label">
+                    <a
+                      v-if="repository.url"
+                      :href="repository.url"
+                      target="_blank"
+                      rel="noreferrer"
+                    >{{ repository.label }}</a>
+                    <span v-else>{{ repository.label }}</span>
+                    <span>{{ formatPercentage(repository.ratio) }}</span>
+                  </div>
+                  <UiProgress
+                    size="sm"
+                    :value="repository.ratio * 100"
+                    :max="100"
+                    :aria-label="`${repository.label} ${formatPercentage(repository.ratio)}`"
+                  />
+                </li>
+              </ul>
+              <UiEmptyState
+                v-else
+                class="repository-distribution__empty"
+                variant="compact"
+                :title="t('pulse.repositoryPulse.empty')"
+              />
+            </div>
+            <p v-if="repositoryPulse.scope === 'search'" class="repository-pulse__source">
+              {{ t('pulse.repositoryPulse.searchNote') }}
+            </p>
+          </div>
+
+          <UiEmptyState
+            v-else
+            key="pulse-projects-unavailable"
+            v-bind="presence('fade')"
+            class="activity-empty repository-pulse__unavailable"
+            variant="compact"
+            :title="t('pulse.repositoryPulse.unavailable')"
+          />
+        </Transition>
       </div>
     </UiCard>
   </div>
@@ -231,7 +251,7 @@ const formatPercentage = (ratio: number) =>
   width: 0.58rem;
   height: 0.58rem;
   margin-top: 0.32rem;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--accent-primary);
   box-shadow: 0 0 0 0.26rem color-mix(in srgb, var(--accent-primary) 10%, transparent);
 }
@@ -262,14 +282,6 @@ const formatPercentage = (ratio: number) =>
   line-height: 1.35;
   white-space: nowrap;
 }
-.activity-row__meta span {
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  padding: 0.12rem 0.34rem;
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-  background: var(--surface-subtle);
-}
 .activity-row__meta time {
   flex: none;
 }
@@ -277,7 +289,8 @@ const formatPercentage = (ratio: number) =>
   margin-top: 0.04rem;
   color: var(--text-muted);
   font-size: var(--text-md);
-  transition: color var(--motion-fast) var(--motion-ease-standard),
+  transition:
+    color var(--motion-fast) var(--motion-ease-standard),
     transform var(--motion-fast) var(--motion-ease-standard);
 }
 .activity-row:hover strong,
@@ -289,23 +302,19 @@ const formatPercentage = (ratio: number) =>
 }
 .activity-row:focus-visible {
   border-radius: var(--radius-control);
-  outline: 2px solid var(--neoverse-color-focus-ring);
-  outline-offset: 2px;
+  outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
+  outline-offset: var(--neoverse-focus-ring-offset);
 }
 .activity-row--skeleton {
   min-height: 3.98rem;
   grid-template-columns: auto minmax(0, 1fr);
 }
-.activity-row__skeleton-dot { margin-top: 0.32rem; }
+.activity-row__skeleton-dot {
+  margin-top: 0.32rem;
+}
 .activity-empty {
-  display: grid;
-  min-height: 8rem;
-  flex: 1;
-  place-items: center;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-md);
-  text-align: center;
+  min-height: 7rem;
+  justify-content: center;
 }
 .repository-pulse__header {
   display: flex;
@@ -397,26 +406,9 @@ const formatPercentage = (ratio: number) =>
 .repository-distribution__label a:hover {
   color: var(--accent-primary);
 }
-.repository-distribution__track {
-  height: 0.32rem;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--surface-subtle);
-}
-.repository-distribution__track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
-}
 .repository-distribution__empty {
-  display: grid;
-  min-height: 5rem;
-  place-items: center;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-md);
-  text-align: center;
+  min-height: 4.5rem;
+  justify-content: center;
 }
 .repository-pulse__source {
   margin: 0.75rem 0 0;
@@ -426,6 +418,64 @@ const formatPercentage = (ratio: number) =>
 }
 .repository-pulse__unavailable {
   min-height: 11rem;
+}
+@media (min-width: 981px) and (min-height: 640px) {
+  .activity-grid {
+    gap: clamp(0.75rem, 1.4vw, 1.1rem);
+  }
+  .activity-column {
+    padding: 0.95rem clamp(1rem, 1.6vw, 1.3rem);
+  }
+  .activity-column h3 {
+    margin-bottom: 0.42rem;
+  }
+  .activity-row {
+    padding: 0.52rem 0;
+  }
+  .activity-row--skeleton {
+    min-height: 3.6rem;
+  }
+  .repository-metrics {
+    margin-top: 0.6rem;
+  }
+  .repository-metrics div {
+    padding: 0.56rem 0;
+  }
+  .repository-metrics div + div {
+    padding-left: 1rem;
+  }
+  .repository-distribution {
+    gap: 0.48rem;
+    padding-top: 0.62rem;
+  }
+  .repository-distribution ul {
+    gap: 0.48rem;
+  }
+  .repository-pulse__source {
+    margin-top: 0.55rem;
+    line-height: 1.45;
+  }
+}
+@media (min-width: 981px) and (min-height: 640px) and (max-height: 760px) {
+  .activity-column {
+    padding: 0.78rem 1rem;
+  }
+  .activity-row {
+    padding: 0.42rem 0;
+  }
+  .activity-row strong {
+    -webkit-line-clamp: 1;
+  }
+  .repository-metrics div {
+    padding: 0.44rem 0;
+  }
+  .repository-distribution {
+    gap: 0.36rem;
+    padding-top: 0.48rem;
+  }
+  .repository-distribution ul {
+    gap: 0.38rem;
+  }
 }
 @media (max-width: 900px) {
   .activity-row--skeleton:nth-child(even) { min-height: 5.15rem; }

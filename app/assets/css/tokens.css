@@ -1,14 +1,22 @@
 :root {
   color-scheme: dark;
   --background-primary: var(--neoverse-color-surface-canvas);
-  --background-secondary: #091321;
+  --background-secondary: color-mix(
+    in srgb,
+    var(--neoverse-color-surface-canvas) 55%,
+    var(--neoverse-color-neutral-900)
+  );
   --surface-subtle: var(--neoverse-color-surface-subtle);
   --surface-elevated: var(--neoverse-color-surface-raised);
   --surface-glass: var(--neoverse-color-surface-glass);
   --surface-primary: var(--surface-elevated);
   --section-orbit-image: url("/images/other-city.webp");
   --city-motion-initial-scale: 1.05;
-  --section-orbit-overlay: linear-gradient(180deg, rgb(2 8 18 / 46%), rgb(2 8 18 / 76%));
+  --section-orbit-overlay: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--neoverse-color-surface-canvas) 46%, transparent),
+    color-mix(in srgb, var(--neoverse-color-surface-canvas) 76%, transparent)
+  );
   --section-orbit-background: var(--section-orbit-overlay), var(--section-orbit-image);
   --border-subtle: var(--neoverse-color-border-subtle);
   --border-strong: var(--neoverse-color-border-strong);
@@ -35,11 +43,12 @@
   --motion-standard: var(--neoverse-motion-state-duration);
   --motion-expressive: var(--neoverse-motion-spatial-duration);
   --motion-loading-reveal: 320ms;
-  --motion-loading-exit: 240ms;
-  --motion-locale-layout: 260ms;
+  --motion-loading-exit: var(--neoverse-motion-state-duration);
+  --motion-route-slide: var(--neoverse-motion-page-duration);
+  --motion-home-entry: 900ms;
   --motion-city-content: 260ms;
   --motion-city-content-delay: 320ms;
-  --motion-card-entry-duration: 360ms;
+  --motion-card-entry-duration: var(--neoverse-motion-page-duration);
   --motion-city-handoff: calc(var(--motion-city-content-delay) + var(--motion-card-entry-duration));
   /* The city camera uses the same 760ms timeline as CITY_WINDOW_HANDOFF_DURATION.
      Keep it independent of the shared control motion scale. */
@@ -56,17 +65,17 @@
   --motion-intro-dock-delay: 1000ms;
   --motion-intro-dock: 600ms;
   --motion-intro-reveal-lead: 250ms;
-  --motion-intro-content: 520ms;
+  --motion-intro-content: var(--neoverse-motion-page-expressive-duration);
   --motion-intro-content-stagger: 40ms;
-  --motion-intro-content-distance: 4px;
-  --motion-intro-content-blur: 12px;
+  --motion-intro-content-distance: var(--neoverse-space-1);
+  --motion-intro-content-blur: var(--neoverse-motion-bloom-blur);
   --motion-intro-chrome: 320ms;
   --motion-intro-caption-delay: 180ms;
   --motion-intro-caption: 180ms;
   --intro-wordmark-width: clamp(17rem, 34vw, 34rem);
   --intro-wordmark-width-narrow: 68vw;
   --intro-wordmark-stroke: 3;
-  --intro-wordmark-color: #f7fbff;
+  --intro-wordmark-color: var(--neoverse-color-text-primary);
   --intro-caption-gap: clamp(2rem, 4vh, 2.75rem);
   --intro-caption-font: "Oxanium", var(--font-display);
   --intro-caption-size: clamp(1.45rem, 2.2vw, 2rem);
@@ -75,13 +84,13 @@
   --intro-caption-rule-width: clamp(1.75rem, 3.6vw, 3.25rem);
   --intro-caption-rule-width-narrow: 1rem;
   --intro-caption-rule-gap: clamp(0.75rem, 1.8vw, 1.25rem);
-  --intro-caption-rule-color: rgb(255 255 255 / 48%);
-  --intro-caption-rule-end-color: rgb(255 255 255 / 72%);
+  --intro-caption-rule-color: color-mix(in srgb, var(--neoverse-color-white) 48%, transparent);
+  --intro-caption-rule-end-color: color-mix(in srgb, var(--neoverse-color-white) 72%, transparent);
   --intro-caption-blur: 4px;
   --intro-scrim-opacity: 0.84;
-  --motion-card-entry-blur: 12px;
-  --motion-card-entry-distance: 16px;
-  --motion-card-entry-scale: 0.985;
+  --motion-card-entry-blur: var(--neoverse-motion-bloom-blur);
+  --motion-card-entry-distance: var(--neoverse-motion-distance-mid);
+  --motion-card-entry-scale: var(--neoverse-motion-page-depth-out-scale);
   --motion-reduced-feedback: 180ms;
   --motion-ease-standard: var(--neoverse-motion-state-easing);
   --motion-ease-emphasized: var(--neoverse-motion-spatial-easing);
@@ -91,18 +100,18 @@
   --pulse-heatmap-spring-frequency: 0.012;
   --pulse-heatmap-cell-size: clamp(0.68rem, 1.3cqi, 0.95rem);
   --pulse-heatmap-cell-gap: clamp(0.16rem, 0.22cqi, 0.22rem);
-  --content-max: 88rem;
-  --home-content-max: 64rem;
+  --content-max: var(--neoverse-layout-page-max-width);
+  --home-content-max: var(--neoverse-layout-container-lg);
   --focus-content-max: 72rem;
-  --page-gutter: clamp(1rem, 4vw, 4rem);
+  --page-gutter: var(--neoverse-layout-gutter-inline);
   --page-inline: max(
     var(--page-gutter),
     env(safe-area-inset-left),
     env(safe-area-inset-right),
     calc((100vw - var(--content-max)) / 2)
   );
-  --page-block-start: clamp(1.25rem, 3.5vh, 3rem);
-  --page-block-end: clamp(1.25rem, 3.5vh, 3rem);
+  --page-block-start: var(--neoverse-layout-gutter-block);
+  --page-block-end: var(--neoverse-layout-gutter-block);
   /* Product control aliases follow Neoverse-UI geometry instead of maintaining
      a parallel size scale. */
   --control-height-sm: var(--neoverse-action-height-sm);
@@ -167,6 +176,15 @@
   :root {
     --dock-footer-gap: clamp(0.58rem, 1.3dvh, 0.75rem);
     --bottom-chrome-edge-space: calc(env(safe-area-inset-bottom, 0px) + clamp(0.45rem, 1dvh, 0.65rem));
+  }
+}
+
+/* Desktop single-screen viewport contract: keep all primary views inside one screen
+   at their natural compact height without stretching cards on tall monitors. */
+@media (min-width: 981px) and (min-height: 640px) {
+  :root {
+    --page-block-start: clamp(0.95rem, 2.2svh, 1.85rem);
+    --page-block-end: clamp(0.75rem, 1.6svh, 1.35rem);
   }
 }
 

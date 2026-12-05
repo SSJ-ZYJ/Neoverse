@@ -395,7 +395,7 @@ onBeforeUnmount(() => {
   );
   max-width: none;
   height: auto;
-  background: #020812;
+  background: var(--background-primary);
   transform: translate(calc(-50% - 0.069%), calc(-50% + 11.694%));
 }
 .home-cosmos__fallback-shade {

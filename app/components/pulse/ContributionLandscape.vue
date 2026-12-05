@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { UiCard, UiSkeleton, UiTooltipSurface } from '@neoverse-ui/vue';
-import type { ComponentPublicInstance } from 'vue';
+import { presence, UiCard, UiEmptyState, UiSkeleton, UiTooltipSurface } from '@neoverse-ui/vue';
+import type { CSSProperties } from 'vue';
 import type { GithubPulse } from '#shared/types/github';
 
 const props = defineProps<{ contributions: GithubPulse['contributions']; loading: boolean }>();
 const { t, locale } = useI18n();
 type ContributionDay = GithubPulse['contributions']['days'][number];
+type DayTooltip = { day: ContributionDay; trigger: HTMLElement; style: CSSProperties };
 type ChartPointerAxis = 'pending' | 'horizontal' | 'vertical';
 type ChartPointerSession = {
   pointerId: number;
@@ -30,24 +31,8 @@ const CHART_MOTION_DEFAULTS = {
   springFrequency: 0.012,
 };
 
-const cardElement = ref<HTMLElement | null>(null);
-const setCardElement = (surface: Element | ComponentPublicInstance | null) => {
-  if (surface instanceof HTMLElement) {
-    cardElement.value = surface;
-    return;
-  }
-
-  if (surface === null || !('$el' in surface)) {
-    cardElement.value = null;
-    return;
-  }
-
-  cardElement.value = surface.$el instanceof HTMLElement ? surface.$el : null;
-};
+const activeTooltip = shallowRef<DayTooltip | null>(null);
 const chartScroller = ref<HTMLElement | null>(null);
-const activeDay = ref<ContributionDay | null>(null);
-const tooltipPlacement = ref<'center' | 'start' | 'end'>('center');
-const tooltipStyle = ref({ left: '0px', top: '0px' });
 const chartEdgeOffset = ref(0);
 const chartScrollerStyle = computed(() => ({
   '--contribution-edge-offset': `${String(chartEdgeOffset.value)}px`,
@@ -92,32 +77,64 @@ const months = computed(() => {
 const scopeLabel = computed(() => t(`pulse.landscape.scope.${props.contributions.scope}`));
 const dateFormatter = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeZone: 'UTC' }));
 const formatDayDate = (date: string) => dateFormatter.value.format(new Date(`${date}T00:00:00Z`));
-const activeDayLabel = computed(() =>
-  activeDay.value
-    ? t('pulse.landscape.dayLabel', { count: activeDay.value.count, date: formatDayDate(activeDay.value.date) })
-    : '',
-);
+const dayLabel = (day: ContributionDay) =>
+  t('pulse.landscape.dayLabel', { count: day.count, date: formatDayDate(day.date) });
 
-function showDayTooltip(day: ContributionDay, event: Event) {
-  activeDay.value = day;
-  const target = event.currentTarget;
-  const card = cardElement.value;
-  if (!(target instanceof HTMLElement) || !card) return;
+function positionDayTooltip(day: ContributionDay, trigger: HTMLElement) {
+  const rect = trigger.getBoundingClientRect();
+  const chart = chartScroller.value?.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const viewportWidth = document.documentElement.clientWidth;
+  if (
+    !chart ||
+    x < Math.max(0, chart.left) ||
+    x > Math.min(viewportWidth, chart.right) ||
+    rect.bottom <= 0 ||
+    rect.top >= window.innerHeight
+  ) {
+    clearDayTooltip();
+    return;
+  }
 
-  const targetRect = target.getBoundingClientRect();
-  const cardRect = card.getBoundingClientRect();
-  const center = targetRect.left - cardRect.left + targetRect.width / 2;
-  const edgeThreshold = Math.min(8 * 16, cardRect.width / 4);
-  tooltipPlacement.value =
-    center < edgeThreshold ? 'start' : cardRect.width - center < edgeThreshold ? 'end' : 'center';
-  tooltipStyle.value = {
-    left: `${String(targetRect.left + targetRect.width / 2)}px`,
-    top: `${String(targetRect.top)}px`,
+  activeTooltip.value = {
+    day,
+    trigger,
+    style: {
+      '--contribution-tooltip-x': `${x}px`,
+      '--contribution-tooltip-right': `${viewportWidth - x}px`,
+      top: `${rect.top}px`,
+    },
   };
 }
 
+function showDayTooltip(day: ContributionDay, event: Event) {
+  const trigger = event.currentTarget;
+  if (!(trigger instanceof HTMLElement)) return;
+  if (event.type === 'focus') {
+    chartInteractionStarted = true;
+    cancelLatestAlignment();
+  }
+  positionDayTooltip(day, trigger);
+}
+
 function clearDayTooltip() {
-  if (activeDay.value) activeDay.value = null;
+  activeTooltip.value = null;
+}
+
+function hideDayTooltip(event: Event) {
+  if (!activeTooltip.value || activeTooltip.value.trigger !== event.currentTarget) return;
+  if (event.type === 'mouseleave' && event.currentTarget === document.activeElement) return;
+  clearDayTooltip();
+}
+
+function onTooltipScroll() {
+  const tooltip = activeTooltip.value;
+  if (!tooltip) return;
+  if (tooltip.trigger.matches(':focus-visible')) {
+    positionDayTooltip(tooltip.day, tooltip.trigger);
+  } else {
+    clearDayTooltip();
+  }
 }
 
 function getChartMaxScroll(scroller: HTMLElement) {
@@ -299,6 +316,7 @@ function onChartPointerMove(event: PointerEvent) {
       return;
     }
     session.axis = 'horizontal';
+    clearDayTooltip();
   }
   if (session.axis !== 'horizontal') return;
 
@@ -383,7 +401,7 @@ async function scrollToLatestContributions() {
 onMounted(() => {
   // The tooltip samples the composited page from a body portal, outside the
   // card's backdrop/paint containment. Its coordinates are viewport-relative.
-  window.addEventListener('scroll', clearDayTooltip, true);
+  window.addEventListener('scroll', onTooltipScroll, true);
   window.addEventListener('resize', clearDayTooltip);
   void scrollToLatestContributions();
   const scroller = chartScroller.value;
@@ -403,47 +421,32 @@ watch(
     () => columnCount.value,
   ],
   ([loading]) => {
+    clearDayTooltip();
     if (loading) chartInteractionStarted = false;
     void scrollToLatestContributions();
   },
   { flush: 'post' },
 );
-onUpdated(() => {
-  if (!props.loading && !chartInteractionStarted) void scrollToLatestContributions();
-});
-
-let scrollRaf = 0;
-function onChartScroll() {
-  if (!activeDay.value) return;
-  if (scrollRaf) return;
-  scrollRaf = requestAnimationFrame(() => {
-    scrollRaf = 0;
-    activeDay.value = null;
-  });
-}
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', clearDayTooltip, true);
+  window.removeEventListener('scroll', onTooltipScroll, true);
   window.removeEventListener('resize', clearDayTooltip);
   cancelChartMotion();
   cancelLatestAlignment();
   chartContentObserver?.disconnect();
   chartLayoutObserver?.disconnect();
-  if (scrollRaf) cancelAnimationFrame(scrollRaf);
 });
-
-function hideDayTooltip(day: ContributionDay) {
-  if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.date === day.date) return;
-  if (activeDay.value?.date === day.date) clearDayTooltip();
-}
 </script>
 
 <template>
-  <UiCard :ref="setCardElement" surface="glass-elevated" class="contribution-card">
+  <UiCard surface="glass-elevated" class="contribution-card">
     <div class="contribution-card__header">
       <div class="contribution-card__header-main">
         <h3>{{ t('pulse.landscape.title') }}</h3>
-        <span>{{ scopeLabel }}</span>
+        <span v-if="loading && contributions.scope === 'unavailable'" aria-hidden="true">
+          <UiSkeleton variant="text" width="var(--neoverse-space-24)" />
+        </span>
+        <span v-else>{{ scopeLabel }}</span>
       </div>
       <span class="contribution-card__legend contribution-card__legend--header" aria-hidden="true">
         {{ t('pulse.landscape.less') }}
@@ -462,16 +465,15 @@ function hideDayTooltip(day: ContributionDay) {
         @pointermove="onChartPointerMove"
         @pointerup="onChartPointerUp"
         @pointercancel="onChartPointerCancel"
-        @scroll.passive="onChartScroll"
       >
         <div class="contribution-card__chart-content">
         <div class="loading-swap">
         <Transition
-          name="loading-swap"
+          name="nv"
           @before-leave="($event as HTMLElement).inert = true"
           @before-enter="($event as HTMLElement).inert = false"
         >
-          <div v-if="loading" key="loading" class="contribution-card__loading-chart" aria-hidden="true">
+          <div v-if="loading" key="loading" v-bind="presence('fade')" class="contribution-card__loading-chart" aria-hidden="true">
             <div class="contribution-card__skeleton-grid">
               <UiSkeleton
                 v-for="cell in 371"
@@ -491,6 +493,7 @@ function hideDayTooltip(day: ContributionDay) {
         <div
           v-else-if="cells.length"
           key="data"
+          v-bind="presence('fade')"
           class="contribution-card__data-chart"
           :style="{ '--contribution-columns': String(columnCount) }"
         >
@@ -518,11 +521,11 @@ function hideDayTooltip(day: ContributionDay) {
                 class="contribution-day"
                 :class="`level-${day.level}`"
                 :data-date="day.date"
-                :aria-label="t('pulse.landscape.dayLabel', { count: day.count, date: formatDayDate(day.date) })"
+                :aria-label="dayLabel(day)"
                 @mouseenter="showDayTooltip(day, $event)"
-                @mouseleave="hideDayTooltip(day)"
+                @mouseleave="hideDayTooltip"
                 @focus="showDayTooltip(day, $event)"
-                @blur="hideDayTooltip(day)"
+                @blur="hideDayTooltip"
               />
               <span v-else class="contribution-day is-blank" aria-hidden="true" />
             </template>
@@ -533,7 +536,14 @@ function hideDayTooltip(day: ContributionDay) {
             {{ t('pulse.landscape.more') }}
           </span>
         </div>
-        <p v-else key="empty" class="contribution-card__empty">{{ t('pulse.landscape.empty') }}</p>
+        <UiEmptyState
+          v-else
+          key="empty"
+          v-bind="presence('fade')"
+          class="contribution-card__empty"
+          variant="compact"
+          :title="t('pulse.landscape.empty')"
+        />
         </Transition>
         </div>
         </div>
@@ -542,37 +552,39 @@ function hideDayTooltip(day: ContributionDay) {
       <dl class="contribution-stats">
         <div>
           <dt>{{ t('pulse.stats.contributions') }}</dt>
-          <Transition name="loading-swap">
-          <dd v-if="loading"><UiSkeleton variant="title" width="4rem" height="var(--pulse-stat-skeleton-height)" /></dd>
-          <dd v-else>{{ contributions.scope === 'unavailable' ? '—' : contributions.total.toLocaleString(locale) }}</dd>
+          <Transition name="nv">
+          <dd v-if="loading" key="loading" v-bind="presence('fade')"><UiSkeleton variant="title" width="4rem" height="var(--pulse-stat-skeleton-height)" /></dd>
+          <dd v-else key="data" v-bind="presence('fade')">{{ contributions.scope === 'unavailable' ? '—' : contributions.total.toLocaleString(locale) }}</dd>
           </Transition>
         </div>
         <div>
           <dt>{{ t('pulse.stats.streak') }}</dt>
-          <Transition name="loading-swap">
-          <dd v-if="loading"><UiSkeleton variant="title" width="3rem" height="var(--pulse-stat-skeleton-height)" /></dd>
-          <dd v-else>{{ contributions.scope === 'unavailable' ? '—' : t('pulse.stats.days', { count: contributions.longestStreak }) }}</dd>
+          <Transition name="nv">
+          <dd v-if="loading" key="loading" v-bind="presence('fade')"><UiSkeleton variant="title" width="3rem" height="var(--pulse-stat-skeleton-height)" /></dd>
+          <dd v-else key="data" v-bind="presence('fade')">{{ contributions.scope === 'unavailable' ? '—' : t('pulse.stats.days', { count: contributions.longestStreak }) }}</dd>
           </Transition>
         </div>
         <div>
           <dt>{{ t('pulse.stats.range') }}</dt>
-          <Transition name="loading-swap">
-          <dd v-if="loading"><UiSkeleton variant="title" width="5rem" height="var(--pulse-stat-skeleton-height)" /></dd>
-          <dd v-else>{{ scopeLabel }}</dd>
+          <Transition name="nv">
+          <dd v-if="loading" key="loading" v-bind="presence('fade')"><UiSkeleton variant="title" width="5rem" height="var(--pulse-stat-skeleton-height)" /></dd>
+          <dd v-else key="data" v-bind="presence('fade')">{{ scopeLabel }}</dd>
           </Transition>
         </div>
       </dl>
     </div>
 
-    <Teleport v-if="activeDay" to="body">
+    <Teleport to="body">
       <UiTooltipSurface
+        v-if="activeTooltip"
         class="contribution-tooltip"
-        :class="`contribution-tooltip--${tooltipPlacement}`"
-        :style="tooltipStyle"
+        :style="activeTooltip.style"
         variant="accent"
         aria-hidden="true"
       >
-        {{ activeDayLabel }}
+        <div :key="activeTooltip.day.date" v-bind="presence('veil')" class="nv-appear">
+          {{ dayLabel(activeTooltip.day) }}
+        </div>
       </UiTooltipSurface>
     </Teleport>
   </UiCard>
@@ -596,14 +608,10 @@ function hideDayTooltip(day: ContributionDay) {
 .level-3 { background: color-mix(in srgb, var(--accent-secondary) 66%, var(--accent-primary)); }
 .level-4 { background: color-mix(in srgb, var(--accent-primary) 78%, var(--accent-secondary)); }
 .contribution-card__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(0.7rem, 1.4vw, 1.1rem); margin-top: clamp(0.7rem, 1.4vw, 1.05rem); }
-.contribution-card__chart { display: grid; min-width: 0; align-content: center; overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0 0.4rem; scroll-behavior: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-y; user-select: none; contain: paint; }
+.contribution-card__chart { container-type: inline-size; display: grid; min-width: 0; align-content: center; overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0 0.4rem; scroll-behavior: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-y; user-select: none; contain: paint; }
 /* Keep the scroll extent fixed while only the clipped inner content rebounds. */
-.contribution-card__chart-content { display: grid; width: max-content; min-width: 100%; overflow: clip; }
+.contribution-card__chart-content { --pulse-heatmap-cell-size: clamp(0.68rem, calc((100cqi - 52 * var(--pulse-heatmap-cell-gap) - 1px) / 53), 0.98rem); display: grid; width: max-content; min-width: 100%; overflow: clip; }
 .contribution-card__chart-content > .loading-swap { transform: translate3d(var(--contribution-edge-offset, 0px), 0, 0); }
-/* Standard scrollbar colors override WebKit's rounded thumb in Chromium. */
-@supports selector(::-webkit-scrollbar) {
-  .contribution-card__chart { scrollbar-width: auto; scrollbar-color: auto; }
-}
 /* 热力图单格尺寸有上限，不再让少量周数通过 1fr 撑满整行；
    全年数据保持接近原有密度，recent 降级态则按真实周数右对齐，窄屏继续横向滚动。 */
 .contribution-card__months, .contribution-grid { --contribution-gap: var(--pulse-heatmap-cell-gap); --contribution-cell-size: var(--pulse-heatmap-cell-size); }
@@ -625,9 +633,9 @@ function hideDayTooltip(day: ContributionDay) {
 .contribution-card__loading-chart > .contribution-card__legend--chart { margin-top: 0.5rem; }
 .contribution-day { display: block; aspect-ratio: 1; border: 0; border-radius: min(var(--radius-xs), 25%); padding: 0; cursor: pointer; transition: filter var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
 .contribution-day:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 48%, transparent); transform: translateY(-1px); }
-.contribution-day:focus-visible { outline: 2px solid var(--neoverse-color-focus-ring); outline-offset: 2px; }
+.contribution-day:focus-visible { outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring); outline-offset: var(--neoverse-focus-ring-offset); }
 .contribution-day.is-blank { visibility: hidden; cursor: default; }
-.contribution-card__empty { display: grid; min-height: 8rem; place-items: center; margin: 0; color: var(--text-muted); font-size: var(--text-md); text-align: center; }
+.contribution-card__empty { min-height: 7rem; justify-content: center; }
 /* 统计横排三列：取代原右侧纵向 16.5rem 的高柱。 */
 .contribution-stats { --pulse-stat-skeleton-height: var(--text-stat); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; }
 .contribution-stats div { position: relative; display: grid; align-content: center; border-top: 1px solid var(--border-subtle); border-right: 1px solid var(--border-subtle); padding: 0.55rem 0.9rem; }
@@ -636,14 +644,33 @@ function hideDayTooltip(day: ContributionDay) {
 .contribution-stats dt { color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .contribution-stats dd { grid-area: 2 / 1; margin: 0.18rem 0 0; color: var(--text-primary); font-size: var(--text-stat); font-weight: var(--weight-display); letter-spacing: -0.05em; line-height: 1; }
 /* The leaving value must not hold the statistics row open until fade-out ends. */
-.contribution-stats dd.loading-swap-leave-active { position: absolute; inset: 0; overflow: hidden; }
+.contribution-stats dd.nv-leave-active { position: absolute; inset: 0; overflow: hidden; }
 .contribution-stats div:last-child dd { color: var(--accent-primary); font-size: var(--text-stat-sm); letter-spacing: -0.03em; }
-.contribution-tooltip { position: fixed; z-index: 5; max-width: min(16rem, calc(100vw - 1rem)); white-space: nowrap; pointer-events: none; transform: translate(-50%, calc(-100% - 0.65rem)); }
-.contribution-tooltip--start { --ui-tooltip-arrow-left: 1rem; transform: translate(0, calc(-100% - 0.65rem)); }
-.contribution-tooltip--end { --ui-tooltip-arrow-left: calc(100% - 1rem); transform: translate(-100%, calc(-100% - 0.65rem)); }
-@media (max-width: 600px) {
-  .contribution-tooltip--start { transform: translate(-1rem, calc(-100% - 0.65rem)); }
-  .contribution-tooltip--end { transform: translate(calc(-100% + 1rem), calc(-100% - 0.65rem)); }
+.contribution-tooltip {
+  --contribution-tooltip-gutter: var(--neoverse-space-2);
+  --contribution-tooltip-inset: calc(var(--neoverse-tooltip-radius) + var(--neoverse-tooltip-arrow-size));
+  /* Shift only as far as the viewport requires; the pointer offsets by the same amount. */
+  --contribution-tooltip-anchor: clamp(
+    calc(100% - var(--contribution-tooltip-right) + var(--contribution-tooltip-gutter)),
+    50%,
+    calc(var(--contribution-tooltip-x) - var(--contribution-tooltip-gutter))
+  );
+  --ui-tooltip-arrow-left: clamp(
+    var(--contribution-tooltip-inset),
+    var(--contribution-tooltip-anchor),
+    calc(100% - var(--contribution-tooltip-inset))
+  );
+  position: fixed;
+  left: var(--contribution-tooltip-x);
+  z-index: var(--neoverse-layout-layer-overlay);
+  inline-size: max-content;
+  max-inline-size: calc(100% - 2 * var(--contribution-tooltip-gutter));
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transform: translate(
+    calc(-1 * var(--contribution-tooltip-anchor)),
+    calc(-100% + var(--neoverse-tooltip-arrow-offset) - var(--neoverse-space-1))
+  );
 }
 /* 容器够宽时：统计竖排到热力图右侧，避免下方大片留白。 */
 @container contribution-card (min-width: 56rem) {
@@ -651,6 +678,46 @@ function hideDayTooltip(day: ContributionDay) {
   .contribution-stats { display: flex; min-width: 10.5rem; flex-direction: column; justify-content: center; border-left: 1px solid var(--border-subtle); }
   .contribution-stats div { border-top: 0; border-right: 0; padding: 0.6rem 0 0.6rem 1.1rem; }
   .contribution-stats div + div { border-top: 1px solid var(--border-subtle); }
+}
+@media (min-width: 981px) and (min-height: 640px) {
+  .contribution-card {
+
+    padding: 0.95rem clamp(1rem, 1.6vw, 1.3rem);
+  }
+  .contribution-card__header-main {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+  }
+  .contribution-card__header-main > span {
+    margin-top: 0;
+  }
+  .contribution-card__body {
+    gap: clamp(0.65rem, 1.3vw, 1rem);
+    margin-top: 0.65rem;
+  }
+  .contribution-card__chart {
+    padding: 0.1rem 0 0.25rem;
+  }
+  .contribution-card__legend--chart,
+  .contribution-card__loading-chart > .contribution-card__legend--chart {
+    margin-top: 0.4rem;
+  }
+  .contribution-stats div {
+    padding-block: 0.48rem;
+  }
+}
+@media (min-width: 981px) and (min-height: 640px) and (max-height: 760px) {
+  .contribution-card {
+
+    padding: 0.72rem 1rem;
+  }
+  .contribution-card__body {
+    margin-top: 0.45rem;
+  }
+  .contribution-stats div {
+    padding-block: 0.36rem;
+  }
 }
 @media (max-width: 600px) {
   .contribution-stats { --pulse-stat-skeleton-height: var(--text-card-title-narrow); }

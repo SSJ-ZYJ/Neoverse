@@ -133,6 +133,8 @@ export const PROJECTS = [
 
 export type ProjectId = (typeof PROJECTS)[number]['id'];
 
+export const BLOG_PREVIEW_LIMIT = 4;
+
 // Work without a live content preview stays separate from the Docs / Blog cards.
 // An unpublished project does not receive a made-up external URL.
 export const PRACTICE_PROJECTS = [

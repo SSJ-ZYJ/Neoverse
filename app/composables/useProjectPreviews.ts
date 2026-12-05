@@ -3,7 +3,7 @@ import type { ProjectPreviews } from '#shared/types/projects';
 
 export function useProjectPreviews() {
   return useLazyFetch<ProjectPreviews>('/api/projects/previews', {
-    key: 'neoverse-project-previews-v5',
+    key: 'neoverse-project-previews-v6',
     server: true,
     default: () => createEmptyProjectPreviews(),
   });

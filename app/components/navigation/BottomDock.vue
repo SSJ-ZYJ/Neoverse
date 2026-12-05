@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { animateAppearanceChange } from '@neoverse-ui/motion';
 import { UiDock, UiNavigationItem, UiSegmentedControl } from '@neoverse-ui/vue';
 import type { Component } from 'vue';
 import { NAV_ITEMS } from '#shared/constants';
@@ -20,7 +21,6 @@ const attrs = useAttrs();
 const appLink = resolveComponent('NuxtLink');
 const { activeView } = useViewNavigation();
 const { t, locale, setLocaleCookie, locales } = useI18n();
-const { animateLocaleChange } = useLocaleTransition();
 const compactNavigation = ref(false);
 let compactNavigationQuery: MediaQueryList | undefined;
 const compactBreakpointToken = '--dock-compact-breakpoint';
@@ -54,20 +54,27 @@ const languageOptions = computed(() =>
   })),
 );
 type LocaleCode = 'en' | 'zh-CN';
+const requestedLocale = ref<LocaleCode>(locale.value === 'zh-CN' ? 'zh-CN' : 'en');
 
-async function selectLocale(code: LocaleCode) {
-  if (locale.value === code) return;
-  await animateLocaleChange(() => {
-    setLocaleCookie(code);
-    locale.value = code;
-  });
-}
-
-// Both locale messages are preloaded; direct assignment avoids setLocale's request.
-const localeRef = computed({
-  get: () => locale.value,
-  set: (code: string) => void selectLocale(code as LocaleCode),
+watch(locale, (next) => {
+  requestedLocale.value = next === 'zh-CN' ? 'zh-CN' : 'en';
 });
+
+// Both locale messages are preloaded; direct assignment inside
+// animateAppearanceChange crossfades copy while keeping the language thumb live.
+function selectLocale(value: string) {
+  if ((value !== 'en' && value !== 'zh-CN') || value === requestedLocale.value) return;
+  requestedLocale.value = value;
+  setLocaleCookie(value);
+  void animateAppearanceChange(
+    () => {
+      locale.value = value;
+      document.documentElement.lang = value;
+      return nextTick();
+    },
+    { kind: 'locale' },
+  );
+}
 </script>
 
 <template>
@@ -87,7 +94,6 @@ const localeRef = computed({
       :compact="compactNavigation"
       :active="activeView === item.id"
       draggable="false"
-      data-locale-layout
       :aria-label="t('nav.goTo', { label: t(`nav.${item.id}`) })"
       :aria-current="activeView === item.id ? 'page' : undefined"
     >
@@ -99,10 +105,12 @@ const localeRef = computed({
     <template #trailing>
       <UiSegmentedControl
         :options="languageOptions"
-        v-model="localeRef"
+        :model-value="requestedLocale"
+        variant="language"
         surface="none"
         class="bottom-dock__language"
         :aria-label="t('language.label')"
+        @update:model-value="selectLocale"
       />
     </template>
   </UiDock>

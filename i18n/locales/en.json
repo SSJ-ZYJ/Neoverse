@@ -91,6 +91,10 @@
     "description": "Strengthening computer science and backend foundations, building open-source projects, and exploring agentic software workflows.",
     "journeyCommand": "focus --journey",
     "fileMeta": "3 directions · ongoing",
+    "constellationTitle": "Orbital Constellation",
+    "constellationHint": "Mapped by stage orbit",
+    "constellationAria": "Current focus orbital stage map",
+    "inspectorTitle": "Focus Inspector",
     "stages": ["Explore", "Learn", "Build", "Apply"],
     "mainComment": "Learning, building, documenting.",
     "exploring": {
@@ -105,7 +109,7 @@
       },
       "open-source": {
         "label": "Open-source Development",
-        "items": ["Architecture", "Documentation Engineering", "Open-source Collaboration"]
+        "items": ["Component Libraries", "Documentation Sites", "Release Maintenance"]
       },
       "agentic-development": {
         "label": "Agentic Development",
@@ -122,6 +126,8 @@
     },
     "updated": "Updated {date}",
     "notUpdated": "No update available",
+    "unavailableTitle": "GitHub activity unavailable",
+    "errorTitle": "Failed to load GitHub data",
     "unavailable": "GitHub activity is temporarily unavailable. No simulated contribution records are shown.",
     "fallbackProjects": "Browse my projects",
     "fallbackGithub": "Visit GitHub",
@@ -166,40 +172,5 @@
   },
   "footer": {
     "aria": "Site footer"
-  },
-  "design": {
-    "title": "Aurora Glass",
-    "description": "Project-specific UI standard extracted from the dock and quick links.",
-    "buttons": {
-      "title": "UiButton",
-      "hint": "variant: primary / secondary / ghost · size: sm / md / lg (Neoverse-UI command control)",
-      "overview": "Overview",
-      "docs": "Docs",
-      "contact": "Contact Me"
-    },
-    "segmented": {
-      "title": "UiSegmentedControl",
-      "hint": "Sliding indicator and aria-pressed contract built in.",
-      "ariaLabel": "Demo segmented control",
-      "preview": "Preview",
-      "code": "Code"
-    },
-    "tokens": {
-      "title": "Core Tokens",
-      "hint": "Accent, surface, and Aurora Glass fills from tokens.css."
-    },
-    "motion": {
-      "title": "Home Entry Motion",
-      "hint": "A staged entry reveals the page hierarchy without making the final status line feel delayed.",
-      "delay": "{value} ms",
-      "rows": {
-        "header": "Hero header",
-        "avatar": "Avatar",
-        "copy": "Introduction",
-        "links": "Quick links",
-        "status": "Currently Building"
-      },
-      "note": "Currently Building starts with the final quick link's entry slot and keeps the standard 360 ms fade."
-    }
   }
 }

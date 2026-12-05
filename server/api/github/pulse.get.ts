@@ -10,7 +10,8 @@ const RECENT_COMMIT_LIMIT = 4;
 // public-only list still has enough candidates after filtering.
 const RECENT_COMMIT_SEARCH_LIMIT = 12;
 const REPOSITORY_WINDOW_DAYS = 30;
-const GITHUB_REQUEST_TIMEOUT_MS = 7000;
+const GITHUB_REQUEST_TIMEOUT_MS = 5000;
+const PULSE_REQUEST_TIMEOUT_MS = 8000;
 const GITHUB_DIAGNOSTIC_TIMEOUT_MS = 5000;
 const PULSE_LOG_PREFIX = '[pulse:github]';
 
@@ -131,11 +132,20 @@ const apiHeaders = (token?: string) => ({
   ...(token ? { Authorization: `Bearer ${token}` } : {}),
 });
 
-const fetchGithub = <T>(path: string, token?: string) =>
-  $fetch<T>(`${GITHUB_API}${path}`, {
+const fetchGithub = <T>(
+  path: string,
+  deadline: AbortSignal,
+  token?: string,
+  body?: { query: string; variables: Record<string, string> },
+) => {
+  deadline.throwIfAborted();
+  return $fetch<T>(`${GITHUB_API}${path}`, {
     headers: apiHeaders(token),
-    timeout: GITHUB_REQUEST_TIMEOUT_MS,
+    signal: AbortSignal.any([deadline, AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS)]),
+    retry: 0,
+    ...(body ? { method: 'POST', body } : {}),
   });
+};
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined;
@@ -179,12 +189,27 @@ const logPulseDiagnostic = (level: 'info' | 'warn' | 'error', event: string, det
   console[level](line);
 };
 
+const fetchPublicGithub = async <T>(path: string, deadline: AbortSignal, token?: string) => {
+  try {
+    return await fetchGithub<T>(path, deadline, token);
+  } catch (error) {
+    const status = asRecord(error)?.statusCode;
+    if (!token || (status !== 401 && status !== 403 && status !== 404)) throw error;
+    logPulseDiagnostic('warn', 'public_github_auth_failed', {
+      path: path.split('?')[0],
+      error: summarizeError(error),
+    });
+    return fetchGithub<T>(path, deadline);
+  }
+};
+
 const probeGithubRestAuth = async (token: string): Promise<GithubProbeResult> => {
   const startedAt = Date.now();
   try {
     const response = await $fetch<{ login: string }>(`${GITHUB_API}/user`, {
       headers: apiHeaders(token),
       timeout: GITHUB_DIAGNOSTIC_TIMEOUT_MS,
+      retry: 0,
     });
     return {
       ok: true,
@@ -208,6 +233,7 @@ const probeGithubGraphql = async (token: string): Promise<GithubProbeResult> => 
       headers: { ...apiHeaders(token), 'Content-Type': 'application/json' },
       body: { query: 'query PulseDiagnosticViewer { viewer { login } }' },
       timeout: GITHUB_DIAGNOSTIC_TIMEOUT_MS,
+      retry: 0,
     });
     const errors = summarizeGraphqlErrors(response.errors);
     if (errors.length || !response.data?.viewer) {
@@ -332,29 +358,9 @@ const mergeRecentCommits = (commits: RecentCommit[]) => {
     .slice(0, RECENT_COMMIT_LIMIT);
 };
 
-const fetchRecentBranchCommits = async (branch: RecentBranch, token?: string): Promise<GithubCommitResponse[]> => {
+const fetchRecentBranchCommits = (branch: RecentBranch, deadline: AbortSignal, token?: string) => {
   const path = `/repos/${branch.repositoryPath}/commits?sha=${encodeURIComponent(branch.head)}&per_page=${String(RECENT_COMMIT_LIMIT)}`;
-  if (!token) return fetchGithub<GithubCommitResponse[]>(path);
-
-  try {
-    return await fetchGithub<GithubCommitResponse[]>(path, token);
-  } catch (authenticatedError) {
-    try {
-      const commits = await fetchGithub<GithubCommitResponse[]>(path);
-      logPulseDiagnostic('warn', 'recent_commits_anonymous_retry', {
-        repository: branch.repositoryPath,
-        authenticatedError: summarizeError(authenticatedError),
-      });
-      return commits;
-    } catch (anonymousError) {
-      logPulseDiagnostic('warn', 'recent_commits_failed', {
-        repository: branch.repositoryPath,
-        authenticatedError: summarizeError(authenticatedError),
-        anonymousError: summarizeError(anonymousError),
-      });
-      throw anonymousError;
-    }
-  }
+  return fetchPublicGithub<GithubCommitResponse[]>(path, deadline, token);
 };
 
 // Push events lag behind the repository (GitHub delays the public event feed
@@ -364,21 +370,9 @@ const fetchRecentBranchCommits = async (branch: RecentBranch, token?: string): P
 // private hits are dropped to keep the public-only contract. The branch
 // fan-out below still contributes non-default-branch pushes, which search
 // does not index.
-const fetchRecentCommitsFromSearch = async (token?: string): Promise<RecentCommit[]> => {
+const fetchRecentCommitsFromSearch = async (deadline: AbortSignal, token?: string): Promise<RecentCommit[]> => {
   const path = `/search/commits?q=${encodeURIComponent(`author:${GITHUB_USER}`)}&sort=author-date&order=desc&per_page=${String(RECENT_COMMIT_SEARCH_LIMIT)}`;
-  let response: GithubCommitSearchResponse;
-  if (!token) {
-    response = await fetchGithub<GithubCommitSearchResponse>(path);
-  } else {
-    try {
-      response = await fetchGithub<GithubCommitSearchResponse>(path, token);
-    } catch (authenticatedError) {
-      logPulseDiagnostic('warn', 'recent_commits_search_authenticated_failed', {
-        authenticatedError: summarizeError(authenticatedError),
-      });
-      response = await fetchGithub<GithubCommitSearchResponse>(path);
-    }
-  }
+  const response = await fetchPublicGithub<GithubCommitSearchResponse>(path, deadline, token);
 
   return response.items
     .filter((item) => !item.repository.private)
@@ -397,13 +391,24 @@ const fetchRecentCommitsFromSearch = async (token?: string): Promise<RecentCommi
     .filter((commit): commit is RecentCommit => commit !== null);
 };
 
-const fetchRecentCommitsFromBranches = async (branches: RecentBranch[], token?: string): Promise<RecentCommit[]> => {
-  const results = await Promise.allSettled(branches.map((branch) => fetchRecentBranchCommits(branch, token)));
+const fetchRecentCommitsFromBranches = async (
+  branches: RecentBranch[],
+  deadline: AbortSignal,
+  token?: string,
+): Promise<RecentCommit[]> => {
+  const results = await Promise.allSettled(branches.map((branch) => fetchRecentBranchCommits(branch, deadline, token)));
   const commits: RecentCommit[] = [];
 
   results.forEach((result, index) => {
     const branch = branches[index];
-    if (!branch || result.status !== 'fulfilled') return;
+    if (!branch) return;
+    if (result.status === 'rejected') {
+      logPulseDiagnostic('warn', 'recent_commits_failed', {
+        repository: branch.repositoryPath,
+        error: summarizeError(result.reason),
+      });
+      return;
+    }
     for (const commit of result.value) {
       const date = commit.commit.committer?.date ?? commit.commit.author?.date;
       if (!date) continue;
@@ -421,7 +426,7 @@ const fetchRecentCommitsFromBranches = async (branches: RecentBranch[], token?: 
   return mergeRecentCommits(commits);
 };
 
-const queryGithubContributions = async (token: string): Promise<GithubContributionResult> => {
+const queryGithubContributions = async (token: string, deadline: AbortSignal): Promise<GithubContributionResult> => {
   const to = new Date();
   const yearFrom = new Date(to);
   yearFrom.setUTCFullYear(yearFrom.getUTCFullYear() - 1);
@@ -432,12 +437,7 @@ const queryGithubContributions = async (token: string): Promise<GithubContributi
     yearFrom: yearFrom.toISOString(),
     to: to.toISOString(),
   };
-  const response = await $fetch<ContributionsGraphqlResponse>(`${GITHUB_API}/graphql`, {
-    method: 'POST',
-    headers: { ...apiHeaders(token), 'Content-Type': 'application/json' },
-    body: { query, variables },
-    timeout: GITHUB_REQUEST_TIMEOUT_MS,
-  });
+  const response = await fetchGithub<ContributionsGraphqlResponse>('/graphql', deadline, token, { query, variables });
   const graphqlErrors = summarizeGraphqlErrors(response.errors);
   const user = response.data?.user;
   if (!user) {
@@ -472,7 +472,10 @@ const queryGithubContributions = async (token: string): Promise<GithubContributi
   return { contributions, graphqlErrors };
 };
 
-const queryGithubRepositoryPulse = async (token: string): Promise<GithubRepositoryPulseResult> => {
+const queryGithubRepositoryPulse = async (
+  token: string,
+  deadline: AbortSignal,
+): Promise<GithubRepositoryPulseResult> => {
   const to = new Date();
   const repositoryFrom = new Date(to.getTime() - REPOSITORY_WINDOW_DAYS * 86_400_000);
   const query = `query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){recent:contributionsCollection(from:$from,to:$to){commitContributionsByRepository(maxRepositories:100){repository{name,url,isPrivate},contributions(first:100){nodes{commitCount}}}}}}`;
@@ -481,12 +484,7 @@ const queryGithubRepositoryPulse = async (token: string): Promise<GithubReposito
     from: repositoryFrom.toISOString(),
     to: to.toISOString(),
   };
-  const response = await $fetch<ContributionsGraphqlResponse>(`${GITHUB_API}/graphql`, {
-    method: 'POST',
-    headers: { ...apiHeaders(token), 'Content-Type': 'application/json' },
-    body: { query, variables },
-    timeout: GITHUB_REQUEST_TIMEOUT_MS,
-  });
+  const response = await fetchGithub<ContributionsGraphqlResponse>('/graphql', deadline, token, { query, variables });
   const graphqlErrors = summarizeGraphqlErrors(response.errors);
   const user = response.data?.user;
   if (!user) {
@@ -523,161 +521,142 @@ const queryGithubRepositoryPulse = async (token: string): Promise<GithubReposito
   return { repositoryPulse, graphqlErrors };
 };
 
-export default defineCachedEventHandler(
-  async (): Promise<GithubPulse> => {
-    const empty = createEmptyPulse();
-    const token = useRuntimeConfig().githubToken || undefined;
+const loadPublicEvents = async (deadline: AbortSignal, token?: string): Promise<GithubEventResponse[]> => {
+  const started = Date.now();
+  try {
+    return await fetchPublicGithub<GithubEventResponse[]>(
+      `/users/${GITHUB_USER}/events/public?per_page=100`,
+      deadline,
+      token,
+    );
+  } catch (error) {
+    logPulseDiagnostic('warn', 'public_events_failed', {
+      durationMs: Date.now() - started,
+      error: summarizeError(error),
+    });
+    return [];
+  }
+};
 
-    const handlerStartedAt = Date.now();
+const loadContributionCalendar = async (token: string, deadline: AbortSignal, scheduleProbes: () => void) => {
+  const started = Date.now();
+  try {
+    const { contributions, graphqlErrors } = await queryGithubContributions(token, deadline);
+    logPulseDiagnostic(
+      contributions && !graphqlErrors.length ? 'info' : 'warn',
+      contributions && !graphqlErrors.length ? 'graphql_success' : 'graphql_partial',
+      {
+        durationMs: Date.now() - started,
+        contributionScope: contributions?.scope ?? 'unavailable',
+        contributionDays: contributions?.days.length ?? 0,
+        contributionTotal: contributions?.total ?? 0,
+        graphqlErrors,
+      },
+    );
+    if (!contributions) scheduleProbes();
+    return contributions;
+  } catch (error) {
+    logPulseDiagnostic('warn', 'graphql_failed', { durationMs: Date.now() - started, error: summarizeError(error) });
+    scheduleProbes();
+    return null;
+  }
+};
+
+const loadRepositoryPulse = async (deadline: AbortSignal, token?: string) => {
+  if (token) {
+    const started = Date.now();
     try {
-      let events: GithubEventResponse[] = [];
-      const publicEventsStartedAt = Date.now();
-      let publicEventsDurationMs = 0;
-      try {
-        events = await fetchGithub<GithubEventResponse[]>(`/users/${GITHUB_USER}/events/public?per_page=100`, token);
-        publicEventsDurationMs = Date.now() - publicEventsStartedAt;
-      } catch (error) {
-        publicEventsDurationMs = Date.now() - publicEventsStartedAt;
-        logPulseDiagnostic('warn', 'public_events_failed', {
-          tokenPresent: Boolean(token),
-          durationMs: publicEventsDurationMs,
-          error: summarizeError(error),
-        });
-        events = [];
-      }
+      const { repositoryPulse, graphqlErrors } = await queryGithubRepositoryPulse(token, deadline);
+      logPulseDiagnostic(
+        graphqlErrors.length ? 'warn' : 'info',
+        graphqlErrors.length ? 'repository_graphql_partial' : 'repository_graphql_success',
+        {
+          durationMs: Date.now() - started,
+          repositoryScope: repositoryPulse.scope,
+          repositoryCount: repositoryPulse.repositories.length,
+          graphqlErrors,
+        },
+      );
+      if (repositoryPulse.scope !== 'unavailable') return repositoryPulse;
+    } catch (error) {
+      logPulseDiagnostic('warn', 'repository_graphql_failed', {
+        durationMs: Date.now() - started,
+        error: summarizeError(error),
+      });
+    }
+  }
 
-      const branches = getRecentBranches(events);
-      let githubContributions: GithubContributionResult | null = null;
-      let githubRepositoryPulse: GithubRepositoryPulseResult | null = null;
-      if (token) {
-        const graphqlStartedAt = Date.now();
-        try {
-          githubContributions = await queryGithubContributions(token);
-          const graphqlDurationMs = Date.now() - graphqlStartedAt;
-          const contributionScope = githubContributions.contributions?.scope ?? 'unavailable';
-          const hasContributionCalendar = githubContributions.contributions !== null;
+  try {
+    return await loadPublicRepositoryPulse(
+      (query, page) =>
+        fetchGithub<PublicCommitSearchResponse>(
+          `/search/commits?q=${encodeURIComponent(query)}&per_page=100&page=${String(page)}&sort=author-date&order=desc`,
+          deadline,
+        ),
+      GITHUB_USER,
+    );
+  } catch (error) {
+    logPulseDiagnostic('warn', 'repository_public_search_failed', { error: summarizeError(error) });
+    return null;
+  }
+};
 
-          if (githubContributions.graphqlErrors.length || !hasContributionCalendar) {
-            const probes = !hasContributionCalendar ? await runGithubFailureProbes(token) : undefined;
-            logPulseDiagnostic('warn', 'graphql_partial', {
-              durationMs: graphqlDurationMs,
-              publicEventsDurationMs,
-              publicEventCount: events.length,
-              contributionScope,
-              graphqlErrors: githubContributions.graphqlErrors,
-              ...(probes ? { probes } : {}),
-            });
-          } else {
-            logPulseDiagnostic('info', 'graphql_success', {
-              durationMs: graphqlDurationMs,
-              publicEventsDurationMs,
-              publicEventCount: events.length,
-              contributionScope,
-              contributionDays: githubContributions.contributions?.days.length ?? 0,
-              contributionTotal: githubContributions.contributions?.total ?? 0,
-            });
-          }
-        } catch (error) {
-          const graphqlDurationMs = Date.now() - graphqlStartedAt;
-          const probes = await runGithubFailureProbes(token);
-          logPulseDiagnostic('warn', 'graphql_failed', {
-            durationMs: graphqlDurationMs,
-            publicEventsDurationMs,
-            publicEventCount: events.length,
-            error: summarizeError(error),
-            probes,
-          });
-          githubContributions = null;
-        }
-
-        const repositoryGraphqlStartedAt = Date.now();
-        try {
-          githubRepositoryPulse = await queryGithubRepositoryPulse(token);
-          const repositoryGraphqlDurationMs = Date.now() - repositoryGraphqlStartedAt;
-          const repositoryDetails = {
-            durationMs: repositoryGraphqlDurationMs,
-            repositoryScope: githubRepositoryPulse.repositoryPulse.scope,
-            repositoryCount: githubRepositoryPulse.repositoryPulse.repositories.length,
-            graphqlErrors: githubRepositoryPulse.graphqlErrors,
-          };
-          logPulseDiagnostic(
-            githubRepositoryPulse.graphqlErrors.length ? 'warn' : 'info',
-            githubRepositoryPulse.graphqlErrors.length ? 'repository_graphql_partial' : 'repository_graphql_success',
-            repositoryDetails,
-          );
-        } catch (error) {
-          logPulseDiagnostic('warn', 'repository_graphql_failed', {
-            durationMs: Date.now() - repositoryGraphqlStartedAt,
-            error: summarizeError(error),
-          });
-          githubRepositoryPulse = null;
-        }
-      } else {
-        logPulseDiagnostic('warn', 'graphql_skipped', {
-          reason: 'missing_token',
-          publicEventsDurationMs,
-          publicEventCount: events.length,
-          branchCount: branches.length,
-        });
-      }
-
-      const contributions = githubContributions?.contributions ?? buildRecentLandscape(events);
-      const [searchedCommits, branchCommits] = await Promise.all([
-        fetchRecentCommitsFromSearch(token).catch((error) => {
+export default defineCachedEventHandler(
+  async (event): Promise<GithubPulse> => {
+    const token = useRuntimeConfig(event).githubToken || undefined;
+    const started = Date.now();
+    const deadline = AbortSignal.timeout(PULSE_REQUEST_TIMEOUT_MS);
+    try {
+      const eventsRequest = loadPublicEvents(deadline, token);
+      const [events, calendar, repositories, searchedCommits, branchCommits] = await Promise.all([
+        eventsRequest,
+        token
+          ? loadContributionCalendar(token, deadline, () => {
+              event.waitUntil(
+                runGithubFailureProbes(token).then((probes) => {
+                  logPulseDiagnostic('warn', 'graphql_failure_probes', probes);
+                }),
+              );
+            })
+          : null,
+        loadRepositoryPulse(deadline, token),
+        fetchRecentCommitsFromSearch(deadline, token).catch((error) => {
           logPulseDiagnostic('warn', 'recent_commits_search_failed', { error: summarizeError(error) });
-          return [] as RecentCommit[];
+          return [];
         }),
-        fetchRecentCommitsFromBranches(branches, token),
+        eventsRequest.then((events) => fetchRecentCommitsFromBranches(getRecentBranches(events), deadline, token)),
       ]);
+
+      const contributions = calendar ?? buildRecentLandscape(events);
       const recentCommits = mergeRecentCommits([...searchedCommits, ...branchCommits]);
-      let repositoryPulse = githubRepositoryPulse?.repositoryPulse ?? empty.repositoryPulse;
-      if (repositoryPulse.scope === 'unavailable') {
-        try {
-          repositoryPulse = await loadPublicRepositoryPulse(
-            (query, page) =>
-              fetchGithub<PublicCommitSearchResponse>(
-                `/search/commits?q=${encodeURIComponent(query)}&per_page=100&page=${String(page)}&sort=author-date&order=desc`,
-              ),
-            GITHUB_USER,
-          );
-          logPulseDiagnostic('info', 'repository_public_search_success', {
-            repositoryCount: repositoryPulse.repositories.length,
-            commitCount: repositoryPulse.totalContributions,
-          });
-        } catch (error) {
-          logPulseDiagnostic('warn', 'repository_public_search_failed', { error: summarizeError(error) });
-        }
+      if (contributions.scope !== 'unavailable' || recentCommits.length || repositories) {
+        return {
+          contributions,
+          recentCommits,
+          repositoryPulse: repositories ?? createEmptyPulse().repositoryPulse,
+          source: 'github',
+          updatedAt: new Date().toISOString(),
+        };
       }
-
-      if (contributions.scope === 'unavailable' && !recentCommits.length && repositoryPulse.scope === 'unavailable') {
-        logPulseDiagnostic('warn', 'pulse_unavailable', {
-          tokenPresent: Boolean(token),
-          durationMs: Date.now() - handlerStartedAt,
-        });
-        return empty;
-      }
-
-      return {
-        contributions,
-        recentCommits,
-        repositoryPulse,
-        source: 'github',
-        updatedAt: new Date().toISOString(),
-      };
+      logPulseDiagnostic('warn', 'pulse_unavailable', {
+        tokenPresent: Boolean(token),
+        durationMs: Date.now() - started,
+      });
     } catch (error) {
       logPulseDiagnostic('error', 'handler_failed', {
         tokenPresent: Boolean(token),
-        durationMs: Date.now() - handlerStartedAt,
+        durationMs: Date.now() - started,
         error: summarizeError(error),
       });
-      return empty;
     }
+    // A failed refresh must not pin the unavailable state for the next visitor or Retry.
+    setResponseHeader(event, 'Cache-Control', 'no-store');
+    return createEmptyPulse();
   },
   {
-    getKey: () => (useRuntimeConfig().githubToken ? 'pulse-repository-v6-token' : 'pulse-repository-v6-public'),
-    // 源站与浏览器统一 2 分钟新鲜期。刻意不用 swr：nitro 会输出
-    // stale-while-revalidate，浏览器会先回一年前那种过期缓存体再后台
-    // 更新（swr: true 时甚至是无限期），dock 切换拿到的永远是旧数据。
+    getKey: (event) =>
+      useRuntimeConfig(event).githubToken ? 'pulse-repository-v6-token' : 'pulse-repository-v6-public',
     maxAge: 120,
+    swr: false,
   },
 );

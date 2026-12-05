@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { UiBadge, UiButton, UiNotice } from '@neoverse-ui/vue';
+import { UiAction, UiBadge, UiButton, UiEmptyState } from '@neoverse-ui/vue';
 import { SITE } from '#shared/constants';
 import type { GithubPulse } from '#shared/types/github';
+import IconLucideCloudOff from '~icons/lucide/cloud-off';
 
 const props = defineProps<{ pulse: GithubPulse; loading: boolean; error?: boolean }>();
 defineEmits<{ retry: [] }>();
+const appLink = resolveComponent('NuxtLink');
 const { t, locale } = useI18n();
 
 const updatedLabel = computed(() => {
@@ -25,7 +27,11 @@ const updatedLabel = computed(() => {
     <header class="panel-header">
       <h2 id="pulse-title" class="panel-title">{{ t('pulse.title') }}</h2>
       <div class="panel-header__side pulse-panel__source">
-        <UiBadge :variant="pulse.source === 'github' ? 'success' : 'neutral'" size="md">
+        <UiBadge
+          v-if="!loading || pulse.source === 'github'"
+          :variant="pulse.source === 'github' ? 'success' : 'neutral'"
+          size="md"
+        >
           {{ t(`pulse.source.${pulse.source}`) }}
         </UiBadge>
         <small v-if="pulse.updatedAt">{{ updatedLabel }}</small>
@@ -39,30 +45,49 @@ const updatedLabel = computed(() => {
         @before-leave="($event as HTMLElement).inert = true"
         @before-enter="($event as HTMLElement).inert = false"
       >
-        <UiNotice
+        <UiEmptyState
           v-if="!loading && pulse.source === 'unavailable'"
-          class="pulse-panel__notice"
-          variant="warning"
+          class="pulse-panel__empty"
+          variant="default"
+          :title="t(error ? 'pulse.errorTitle' : 'pulse.unavailableTitle')"
+          :description="t(error ? 'pulse.error' : 'pulse.unavailable')"
           role="status"
         >
-          <div class="pulse-panel__fallback">
-            <p>{{ t(error ? 'pulse.error' : 'pulse.unavailable') }}</p>
-            <nav class="pulse-panel__fallback-links" :aria-label="t('nav.aria')">
-              <NuxtLink to="/projects">{{ t('pulse.fallbackProjects') }}</NuxtLink>
-              <a :href="SITE.github" target="_blank" rel="noreferrer">{{ t('pulse.fallbackGithub') }} ↗</a>
-            </nav>
-          </div>
+          <template #icon>
+            <IconLucideCloudOff aria-hidden="true" />
+          </template>
           <template #action>
             <UiButton
-              variant="ghost"
+              variant="primary"
               size="sm"
               :loading="loading"
               @click="$emit('retry')"
             >
               {{ t('pulse.retry') }}
             </UiButton>
+            <UiAction
+              :as="appLink"
+              to="/projects"
+              variant="secondary"
+              size="sm"
+            >
+              {{ t('pulse.fallbackProjects') }}
+            </UiAction>
+            <UiAction
+              as="a"
+              :href="SITE.github"
+              target="_blank"
+              rel="noreferrer"
+              variant="ghost"
+              size="sm"
+            >
+              {{ t('pulse.fallbackGithub') }}
+              <template #trailing>
+                <span aria-hidden="true">↗</span>
+              </template>
+            </UiAction>
           </template>
-        </UiNotice>
+        </UiEmptyState>
       </Transition>
 
       <Transition name="pulse-state">
@@ -89,10 +114,10 @@ const updatedLabel = computed(() => {
    标题与内容一起限宽居中，保证左缘对齐（同 Focus 页模式）。 */
 .pulse-panel { display: flex; min-height: 0; flex-direction: column; }
 .pulse-panel__source { justify-items: end; gap: 0.4rem; text-align: right; }
-.pulse-panel__source small { color: var(--text-muted); font-size: var(--text-xs); }
+.pulse-panel__source small { color: var(--text-muted); font-size: var(--text-xs); white-space: nowrap; }
 .pulse-panel > .panel-header,
 .pulse-panel__state { width: 100%; max-width: var(--focus-content-max); margin-inline: auto; }
-.pulse-panel__body { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: clamp(1rem, 2vh, 1.25rem); }
+.pulse-panel__body { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: clamp(0.85rem, 1.6svh, 1.15rem); }
 /* Keep real glass ancestors fully opaque; only their foreground changes fade.
    The incoming state alone determines layout while the outgoing copy retires. */
 .pulse-state-enter-active {
@@ -112,18 +137,25 @@ const updatedLabel = computed(() => {
 }
 .pulse-state-enter-from,
 .pulse-state-leave-to { visibility: hidden; }
-:is(.pulse-state-enter-active, .pulse-state-leave-active) :deep(:is(.pulse-panel__fallback, .contribution-card__header-main, .contribution-card__chart-content > .loading-swap, .contribution-stats, .activity-column > h3, .activity-column > .loading-swap, .repository-pulse__header)) {
+:is(.pulse-state-enter-active, .pulse-state-leave-active) :deep(:is(.ui-empty-state__icon, .ui-empty-state__content, .ui-empty-state__action, .contribution-card__header-main, .contribution-card__chart-content > .loading-swap, .contribution-stats, .activity-column > h3, .activity-column > .loading-swap, .repository-pulse__header)) {
   animation: boot-content-reveal var(--pulse-state-duration) var(--pulse-state-easing) var(--pulse-state-direction) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .pulse-state-enter-active,
   .pulse-state-leave-active { --pulse-state-duration: var(--motion-reduced-feedback); }
 }
-.pulse-panel__notice { margin-bottom: 0.9rem; }
-.pulse-panel__fallback p { margin: 0; }
-.pulse-panel__fallback-links { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; margin-top: 0.75rem; }
-.pulse-panel__fallback-links a { color: var(--accent-primary); font-weight: var(--weight-semibold); text-decoration: none; }
-.pulse-panel__fallback-links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-.pulse-panel__fallback-links a:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 0.2rem; border-radius: var(--radius-control-inner); }
+.pulse-panel__empty {
+  width: 100%;
+  align-self: start;
+}
+@media (min-width: 981px) and (min-height: 640px) {
+  .pulse-panel__state {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .pulse-panel__body {
+    gap: clamp(0.75rem, 1.4svh, 1.1rem);
+  }
+}
 @media (max-width: 540px) { .pulse-panel__source small { display: none; } }
 </style>

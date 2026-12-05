@@ -6,20 +6,6 @@
 /* Neoverse project tokens keep their own Hero/City/Pulse/layout vocabulary. */
 @import "./tokens.css";
 
-/* Only the foreground label clips as its live glass carrier resizes. Prose
-   retains its final wrapping; no page-wide text hiding or fade is involved. */
-.ui-action[data-locale-resizing] .ui-action__content,
-.home-panel__status[data-locale-resizing] .ui-status-indicator__label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.home-panel__copy[data-locale-resizing],
-[data-surface="glass-elevated"][data-locale-resizing] {
-  overflow: clip;
-}
-
 @layer base {
   *,
   *::before,
@@ -44,11 +30,16 @@
     background:
       radial-gradient(70rem 42rem at 8% -4%, var(--ambient-ice), transparent 65%),
       radial-gradient(64rem 42rem at 94% 82%, var(--ambient-mint), transparent 68%),
-      radial-gradient(50rem 26rem at 50% 118%, rgb(61 214 166 / 11%), transparent 72%), var(--background-primary);
+      radial-gradient(
+        50rem 26rem at 50% 118%,
+        color-mix(in srgb, var(--accent-secondary) 11%, transparent),
+        transparent 72%
+      ),
+      var(--background-primary);
     color: var(--text-primary);
     font-family: var(--font-sans);
     font-size: var(--text-base);
-    line-height: 1.55;
+    line-height: var(--neoverse-line-height-normal);
   }
 
   ::selection {
@@ -69,18 +60,18 @@
   }
 
   :where(a, button, input, [tabindex]):focus-visible {
-    outline: 2px solid var(--neoverse-color-focus-ring);
-    outline-offset: 3px;
+    outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
+    outline-offset: var(--neoverse-focus-ring-offset);
   }
 }
 
 .skip-link {
   position: fixed;
   z-index: 200;
-  top: 1rem;
-  left: 1rem;
+  top: var(--neoverse-space-4);
+  left: var(--neoverse-space-4);
   transform: translateY(-180%);
-  border: 1px solid var(--border-interactive);
+  border: var(--neoverse-border-width-thin) solid var(--border-interactive);
   border-radius: var(--radius-control);
   padding: 0.65rem 0.9rem;
   background: var(--surface-primary);
@@ -274,7 +265,9 @@
   border: 0;
   border-radius: 0;
   padding: var(--page-block-start) var(--page-inline) var(--dock-safe-space);
-  background: radial-gradient(54rem 30rem at 84% 12%, rgb(56 189 248 / 5%), transparent 68%), var(--surface-elevated);
+  background:
+    radial-gradient(54rem 30rem at 84% 12%, color-mix(in srgb, var(--accent-primary) 5%, transparent), transparent 68%),
+    var(--surface-elevated);
   box-shadow: none;
   scroll-margin-top: var(--page-block-start);
 }
@@ -355,6 +348,34 @@
   line-height: 1.45;
 }
 
+@media (min-width: 981px) and (min-height: 640px) {
+  html,
+  body {
+    height: 100svh;
+    overflow: hidden;
+  }
+  .site-main {
+    height: 100svh;
+    overflow: hidden;
+  }
+  .view-shell {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .dashboard-panel {
+    height: 100%;
+    min-height: 0;
+  }
+  :is(.project-panel, .focus-panel, .pulse-panel) {
+    justify-content: safe center;
+  }
+  .panel-header {
+    flex: 0 0 auto;
+    margin-bottom: clamp(0.6rem, 1.4svh, 1.05rem);
+  }
+}
+
 @media (max-width: 700px) {
   .site-main {
     padding: 0;
@@ -378,11 +399,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion-fast: 0ms;
-    --motion-standard: 0ms;
-    --motion-expressive: 0ms;
-  }
   html {
     scroll-behavior: auto;
   }

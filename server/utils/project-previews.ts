@@ -1,4 +1,5 @@
 import type { BlogProjectPreview, DocsContentPreview, DocsPreviewLocale } from '#shared/types/projects';
+import { BLOG_PREVIEW_LIMIT } from '../../shared/constants';
 
 const decodeXml = (value: string) =>
   value
@@ -80,22 +81,20 @@ const normalizeExternalUrl = (value: string) => {
 };
 
 export const parseBlogFeed = (xml: string): BlogProjectPreview => {
-  const articles = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)]
-    .slice(0, 3)
-    .map((match) => {
-      const item = match[1] ?? '';
-      const title = extractTag(item, 'title');
-      const href = normalizeExternalUrl(extractTag(item, 'link'));
-      const publishedDate = extractTag(item, 'pubDate');
-      const timestamp = Date.parse(publishedDate);
-      if (!title || !href) return null;
-      return {
-        title,
-        href,
-        publishedAt: Number.isNaN(timestamp) ? null : new Date(timestamp).toISOString(),
-      };
-    })
-    .filter((article): article is BlogProjectPreview['articles'][number] => article !== null);
+  const articles: BlogProjectPreview['articles'] = [];
+  for (const [, item = ''] of xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)) {
+    const title = extractTag(item, 'title');
+    const href = normalizeExternalUrl(extractTag(item, 'link'));
+    if (!title || !href) continue;
+
+    const timestamp = Date.parse(extractTag(item, 'pubDate'));
+    articles.push({
+      title,
+      href,
+      publishedAt: Number.isNaN(timestamp) ? null : new Date(timestamp).toISOString(),
+    });
+    if (articles.length === BLOG_PREVIEW_LIMIT) break;
+  }
 
   return articles.length
     ? { kind: 'blog', source: 'rss', articles }

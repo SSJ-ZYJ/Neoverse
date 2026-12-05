@@ -61,6 +61,18 @@ const rules: Rule[] = [
     message:
       'BottomDock may constrain viewport placement, but must consume UiDock and its shared control geometry from Neoverse-UI.',
   },
+  {
+    id: 'raw-backdrop-filter',
+    pattern: /\b(?:-webkit-)?backdrop-filter\s*:/g,
+    message:
+      'Consume shared Neoverse-UI material surfaces or components (UiCard, UiSurface, UiBadge, UiDock) instead of hand-rolling backdrop-filter in product CSS.',
+  },
+  {
+    id: 'button-internal-token-override',
+    pattern: /--neoverse-control-button-[\w-]+\s*:/g,
+    message:
+      'Use public UiButton / UiIconButton / UiAction variants and surfaces instead of overriding internal --neoverse-control-button-* variables.',
+  },
 ];
 
 async function collectSourceFiles(directory: string): Promise<string[]> {

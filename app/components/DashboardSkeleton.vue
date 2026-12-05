@@ -2,9 +2,7 @@
 import { UiCard, UiSkeleton } from '@neoverse-ui/vue';
 import { createEmptyPulse, FOCUS_DOMAINS, type ViewId } from '#shared/constants';
 
-type SkeletonView = ViewId | 'design';
-
-defineProps<{ view: SkeletonView }>();
+defineProps<{ view: ViewId }>();
 const { t } = useI18n();
 const emptyPulse = createEmptyPulse();
 </script>
@@ -39,91 +37,77 @@ const emptyPulse = createEmptyPulse();
           </div>
         </div>
 
-        <UiCard surface="glass-elevated" class="dashboard-loading__focus-journey">
-          <div class="dashboard-loading__focus-journey-bar">
-            <UiSkeleton variant="rect" class="dashboard-loading__focus-command" />
-            <UiSkeleton variant="rect" class="dashboard-loading__focus-meta" />
-          </div>
-          <div class="dashboard-loading__focus-journey-body">
-            <div class="dashboard-loading__stage-head">
-              <div class="dashboard-loading__stage-spacer" />
-              <div class="dashboard-loading__stage-labels">
-                <UiSkeleton variant="rect" v-for="stage in 4" :key="stage" />
+        <div class="dashboard-loading__focus-stage">
+          <UiCard surface="glass-elevated" class="dashboard-loading__focus-orbit">
+            <div class="dashboard-loading__focus-bar">
+              <UiSkeleton variant="rect" class="dashboard-loading__focus-command" />
+              <UiSkeleton variant="rect" class="dashboard-loading__focus-meta" />
+            </div>
+            <div class="dashboard-loading__focus-orbit-wrap">
+              <div class="dashboard-loading__focus-orbit-viewport" aria-hidden="true">
+                <span
+                  v-for="ring in 4"
+                  :key="ring"
+                  class="dashboard-loading__orbit-ring"
+                  :class="`dashboard-loading__orbit-ring--${ring}`"
+                />
+                <UiSkeleton
+                  v-for="(domain, index) in FOCUS_DOMAINS"
+                  :key="domain.id"
+                  variant="circle"
+                  class="dashboard-loading__orbit-node"
+                  :class="`dashboard-loading__orbit-node--${index + 1}`"
+                />
               </div>
             </div>
-            <div v-for="domain in FOCUS_DOMAINS" :key="domain.id" class="dashboard-loading__track-row">
-              <div class="dashboard-loading__track-info">
-                <div class="dashboard-loading__track-head">
-                  <UiSkeleton variant="rect" class="dashboard-loading__track-icon" />
-                  <UiSkeleton variant="rect" class="dashboard-loading__track-label" />
-                  <UiSkeleton variant="rect" class="dashboard-loading__track-stage" />
+            <div class="dashboard-loading__focus-orbit-readout">
+              <UiSkeleton variant="rect" class="dashboard-loading__inspector-icon" />
+              <UiSkeleton variant="rect" class="dashboard-loading__inspector-label" />
+              <UiSkeleton variant="rect" class="dashboard-loading__inspector-stage" />
+            </div>
+          </UiCard>
+
+          <UiCard surface="glass-elevated" class="dashboard-loading__focus-inspector">
+            <div class="dashboard-loading__focus-bar">
+              <UiSkeleton variant="rect" class="dashboard-loading__focus-command" />
+              <UiSkeleton variant="rect" class="dashboard-loading__focus-meta" />
+            </div>
+            <div class="dashboard-loading__inspector-list">
+              <div v-for="domain in FOCUS_DOMAINS" :key="domain.id" class="dashboard-loading__inspector-card">
+                <div class="dashboard-loading__inspector-head">
+                  <UiSkeleton variant="rect" class="dashboard-loading__inspector-icon" />
+                  <UiSkeleton variant="rect" class="dashboard-loading__inspector-label" />
+                  <UiSkeleton variant="rect" class="dashboard-loading__inspector-stage" />
                 </div>
-                <div class="dashboard-loading__track-items">
-                  <UiSkeleton variant="rect" v-for="item in 4" :key="item" />
+                <div class="dashboard-loading__inspector-stages">
+                  <UiSkeleton v-for="stage in 4" :key="stage" variant="rect" />
+                </div>
+                <div class="dashboard-loading__inspector-items">
+                  <UiSkeleton v-for="item in 4" :key="item" variant="rect" />
                 </div>
               </div>
-              <div class="dashboard-loading__track">
-                <UiSkeleton variant="circle" v-for="stage in 4" :key="stage" class="dashboard-loading__track-node" />
-              </div>
+            </div>
+          </UiCard>
+        </div>
+
+        <UiCard surface="glass-elevated" class="dashboard-loading__focus-interests">
+          <div class="dashboard-loading__focus-interests-main">
+            <div class="dashboard-loading__focus-interests-head">
+              <UiSkeleton variant="circle" class="dashboard-loading__focus-interests-icon" />
+              <UiSkeleton variant="rect" class="dashboard-loading__focus-interests-label" />
+            </div>
+            <div class="dashboard-loading__focus-interests-list">
+              <UiSkeleton v-for="topic in 4" :key="topic" variant="rect" />
             </div>
           </div>
           <div class="dashboard-loading__focus-footnote">
             <UiSkeleton variant="rect" />
           </div>
         </UiCard>
-
-        <UiCard surface="glass-elevated" class="dashboard-loading__focus-interests">
-          <div class="dashboard-loading__focus-interests-head">
-            <UiSkeleton variant="circle" class="dashboard-loading__focus-interests-icon" />
-            <UiSkeleton variant="rect" class="dashboard-loading__focus-interests-label" />
-            <UiSkeleton variant="rect" class="dashboard-loading__focus-interests-hint" />
-          </div>
-          <div class="dashboard-loading__focus-interests-list">
-            <UiSkeleton variant="rect" v-for="topic in 4" :key="topic" />
-          </div>
-        </UiCard>
       </section>
 
       <section v-else-if="view === 'pulse'" class="dashboard-loading__panel dashboard-loading__panel--pulse">
         <PulseSection :pulse="emptyPulse" :loading="true" />
-      </section>
-
-      <section v-else-if="view === 'design'" class="dashboard-loading__panel dashboard-loading__panel--design">
-        <header class="dashboard-loading__design-header">
-          <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--kicker" />
-          <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--title" />
-          <div class="dashboard-loading__design-description">
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line" />
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--description-2" />
-          </div>
-        </header>
-
-        <div class="dashboard-loading__design-stack">
-          <section class="dashboard-loading__design-block">
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--block-title" />
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--hint" />
-            <div class="dashboard-loading__design-buttons">
-              <UiSkeleton variant="rect" v-for="button in 5" :key="button" />
-            </div>
-          </section>
-
-          <section class="dashboard-loading__design-block">
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--block-title" />
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--hint" />
-            <UiSkeleton variant="rect" class="dashboard-loading__design-segmented" />
-          </section>
-
-          <section class="dashboard-loading__design-block">
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--block-title" />
-            <UiSkeleton variant="rect" class="dashboard-loading__design-line dashboard-loading__design-line--hint" />
-            <div class="dashboard-loading__design-swatches">
-              <span v-for="swatch in 5" :key="swatch">
-                <UiSkeleton variant="rect" />
-                <UiSkeleton variant="rect" />
-              </span>
-            </div>
-          </section>
-        </div>
       </section>
     </div>
   </div>
@@ -227,155 +211,251 @@ const emptyPulse = createEmptyPulse();
 .dashboard-loading__heading-line--description-2 { display: none; }
 
 .dashboard-loading__panel-heading--focus,
-.dashboard-loading__focus-journey,
+.dashboard-loading__focus-stage,
 .dashboard-loading__focus-interests {
   width: 100%;
   max-width: var(--focus-content-max);
   margin-inline: auto;
 }
 
-
 .dashboard-loading__panel-heading--focus .dashboard-loading__heading-line--title { width: 7rem; }
 
-
-.dashboard-loading__focus-journey,
-.dashboard-loading__focus-interests {
-  padding: 0;
+.dashboard-loading__focus-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(20rem, 1fr);
+  gap: 1rem;
+  align-items: stretch;
 }
 
-.dashboard-loading__focus-journey {
+.dashboard-loading__focus-orbit,
+.dashboard-loading__focus-inspector,
+.dashboard-loading__focus-interests {
   display: flex;
   min-height: 0;
   flex-direction: column;
+  padding: 0;
 }
 
-.dashboard-loading__focus-journey-bar {
+.dashboard-loading__focus-orbit { justify-content: space-between; }
+
+.dashboard-loading__focus-bar {
   display: flex;
-  min-height: 2.85rem;
+  min-height: 2.75rem;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   border-bottom: 1px solid var(--border-subtle);
   padding: 0.72rem 1.15rem;
 }
 
-.dashboard-loading__focus-command { width: 11rem; height: 0.82rem; border-radius: var(--radius-control); }
-.dashboard-loading__focus-meta { width: 8.4rem; height: 0.72rem; border-radius: var(--radius-control); }
+.dashboard-loading__focus-command { width: 7.5rem; height: 0.82rem; border-radius: var(--radius-control); }
+.dashboard-loading__focus-meta { width: 6.4rem; height: 0.72rem; border-radius: var(--radius-control); }
 
-.dashboard-loading__focus-journey-body {
-  display: flex;
-  flex-direction: column;
-  padding: 0.95rem 1.35rem 0.3rem;
+.dashboard-loading__focus-orbit-wrap {
+  display: grid;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
 }
 
-.dashboard-loading__stage-head {
-  display: grid;
-  grid-template-columns: minmax(14rem, 21rem) 1fr;
-  gap: 1.4rem;
-  padding: 0 0.4rem 0.65rem;
+.dashboard-loading__focus-orbit-viewport {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  aspect-ratio: 600 / 428;
+  overflow: hidden;
+  padding: 0.35rem;
 }
 
-.dashboard-loading__stage-labels {
-  display: grid;
-  height: 1.1rem;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.5rem;
+.dashboard-loading__orbit-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  aspect-ratio: 1;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  transform: translate(-50%, -50%);
 }
 
-.dashboard-loading__stage-labels span { width: 3.2rem; height: 0.62rem; border-radius: var(--radius-control); }
-.dashboard-loading__stage-labels span:nth-child(2),
-.dashboard-loading__stage-labels span:nth-child(3) { justify-self: center; }
-.dashboard-loading__stage-labels span:last-child { justify-self: end; }
+.dashboard-loading__orbit-ring--1 { width: 56%; }
+.dashboard-loading__orbit-ring--2 { width: 42.667%; }
+.dashboard-loading__orbit-ring--3 { width: 29.333%; }
+.dashboard-loading__orbit-ring--4 { width: 16%; }
 
-.dashboard-loading__track-row {
-  display: grid;
-  min-height: 4.85rem;
-  grid-template-columns: minmax(14rem, 21rem) 1fr;
-  gap: 1.4rem;
+.dashboard-loading__orbit-node {
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  transform: translate(-50%, -50%);
+}
+
+.dashboard-loading__orbit-node--1 { left: 30.667%; top: 37.36%; }
+.dashboard-loading__orbit-node--2 { left: 63.6%; top: 57.71%; }
+.dashboard-loading__orbit-node--3 { left: 31.267%; top: 79.159%; }
+
+.dashboard-loading__focus-orbit-readout {
+  display: none;
   align-items: center;
+  gap: 0.5rem;
   border-top: 1px solid var(--border-subtle);
-  border-radius: 0.45rem;
-  padding: 0.85rem 0.4rem;
+  padding: 0.62rem 0.9rem;
 }
 
-.dashboard-loading__track-head { display: flex; min-width: 0; align-items: center; gap: 0.55rem; }
-.dashboard-loading__track-icon { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; border-radius: var(--radius-control); }
-.dashboard-loading__track-label { width: min(8rem, 42%); height: 0.82rem; border-radius: var(--radius-control); }
-.dashboard-loading__track-stage { width: 4.2rem; height: 0.78rem; flex: 0 0 auto; margin-left: auto; border-radius: var(--radius-pill); }
-.dashboard-loading__track-items { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; margin-top: 0.45rem; }
-.dashboard-loading__track-items span { width: 3.5rem; height: 0.58rem; border-radius: var(--radius-control); }
-.dashboard-loading__track-items span:nth-child(2) { width: 4.4rem; }
-.dashboard-loading__track-items span:nth-child(3) { width: 3rem; }
-.dashboard-loading__track-items span:nth-child(4) { width: 5rem; }
-
-.dashboard-loading__track { position: relative; height: 2.2rem; }
-.dashboard-loading__track::before { position: absolute; top: 50%; right: 0; left: 0; height: 1px; background: var(--border-subtle); content: ''; transform: translateY(-50%); }
-.dashboard-loading__track-node { position: absolute; top: 50%; width: 0.6rem; height: 0.6rem; transform: translate(-50%, -50%); }
-.dashboard-loading__track-node:nth-child(1) { left: 0; transform: translate(0, -50%); }
-.dashboard-loading__track-node:nth-child(2) { left: 33.333%; }
-.dashboard-loading__track-node:nth-child(3) { left: 66.666%; }
-.dashboard-loading__track-node:nth-child(4) { right: 0; transform: translate(0, -50%); }
-
-.dashboard-loading__focus-footnote { min-height: 2.55rem; margin: 0; border-top: 1px solid var(--border-subtle); padding: 0.65rem 1.35rem; }
-.dashboard-loading__focus-footnote span { display: block; width: 14rem; max-width: 72%; height: 0.62rem; border-radius: var(--radius-control); }
-
-.dashboard-loading__focus-interests { margin-top: 1rem; }
-.dashboard-loading__focus-interests-head { display: flex; min-height: 2.85rem; align-items: baseline; gap: 0.55rem; border-bottom: 1px solid var(--border-subtle); padding: 0.72rem 1.15rem; }
-.dashboard-loading__focus-interests-icon { align-self: center; width: 0.95rem; height: 0.95rem; flex: 0 0 auto; }
-.dashboard-loading__focus-interests-label { width: 7rem; height: 0.78rem; border-radius: var(--radius-control); }
-.dashboard-loading__focus-interests-hint { width: 12rem; max-width: 42%; height: 0.62rem; border-radius: var(--radius-control); }
-.dashboard-loading__focus-interests-list { display: flex; flex-wrap: wrap; gap: 0.4rem 0.65rem; padding: 0.85rem 1.15rem 0.95rem; }
-.dashboard-loading__focus-interests-list span { width: 3.8rem; height: calc(var(--text-xs) * 1.55); border-radius: var(--radius-control); }
-.dashboard-loading__focus-interests-list span:nth-child(2) { width: 3.8rem; }
-.dashboard-loading__focus-interests-list span:nth-child(3) { width: 5.75rem; }
-.dashboard-loading__focus-interests-list span:nth-child(4) { width: 2.4rem; }
-
-.dashboard-loading__panel--design {
+.dashboard-loading__inspector-list {
   display: flex;
-  min-height: 100svh;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 2rem;
+  justify-content: center;
+  gap: 0.72rem;
+  padding: 0.95rem 1.05rem;
 }
 
-.dashboard-loading__design-header,
-.dashboard-loading__design-stack {
-  width: 100%;
-  max-width: var(--home-content-max);
+.dashboard-loading__inspector-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 0.85rem 0.95rem;
+  background: color-mix(in srgb, var(--surface-subtle) 58%, transparent);
 }
 
-.dashboard-loading__design-line {
-  width: 100%;
-  height: 0.86rem;
-  border-radius: var(--radius-control);
+.dashboard-loading__inspector-head { display: flex; min-width: 0; align-items: center; gap: 0.55rem; }
+.dashboard-loading__inspector-icon { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; border-radius: var(--radius-control); }
+.dashboard-loading__inspector-label { width: min(7.5rem, 42%); height: 0.82rem; border-radius: var(--radius-control); }
+.dashboard-loading__inspector-stage { width: 3.6rem; height: 1.25rem; flex: 0 0 auto; margin-left: auto; border-radius: var(--radius-pill); }
+
+.dashboard-loading__inspector-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
 }
 
-.dashboard-loading__design-line--kicker { width: 5.4rem; height: var(--text-sm); }
-.dashboard-loading__design-line--title { width: min(16rem, 68%); height: clamp(2.2rem, 4vw, 3.3rem); margin-top: 0.4rem; }
-.dashboard-loading__design-description { display: grid; width: min(100%, 38rem); gap: 0.4rem; margin-top: 0.6rem; }
-.dashboard-loading__design-line--description-2 { width: 72%; }
-.dashboard-loading__design-stack { display: grid; gap: 2.25rem; }
-.dashboard-loading__design-block { min-width: 0; }
-.dashboard-loading__design-line--block-title { width: 9rem; height: var(--text-base); }
-.dashboard-loading__design-line--hint { width: min(21rem, 76%); height: var(--text-md); margin-top: 0.35rem; }
-.dashboard-loading__design-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; margin-top: 1.1rem; }
-.dashboard-loading__design-buttons span { width: 7.2rem; height: var(--control-height-lg); border-radius: var(--radius-control); }
-.dashboard-loading__design-buttons span:nth-child(2) { width: 8.4rem; }
-.dashboard-loading__design-buttons span:nth-child(3) { width: 6.4rem; height: var(--control-height-md); }
-.dashboard-loading__design-buttons span:nth-child(4) { width: 7.8rem; height: var(--control-height-md); }
-.dashboard-loading__design-buttons span:nth-child(5) { width: 6.8rem; height: var(--control-height-sm); }
-.dashboard-loading__design-segmented { width: 11rem; height: calc(var(--control-height-md) + 0.44rem); margin-top: 1.1rem; border-radius: var(--radius-control); }
-.dashboard-loading__design-swatches { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.1rem; }
-.dashboard-loading__design-swatches > span { display: inline-flex; align-items: center; gap: 0.5rem; }
-.dashboard-loading__design-swatches > span > span:first-child { width: 2.2rem; height: 2.2rem; border-radius: var(--radius-sm); }
-.dashboard-loading__design-swatches > span > span:last-child { width: 7.5rem; height: var(--text-sm); border-radius: var(--radius-control); }
+.dashboard-loading__inspector-stages span { width: 100%; height: 0.22rem; border-radius: var(--radius-pill); }
 
-@media (max-width: 900px) {
-  .dashboard-loading__stage-head { grid-template-columns: 1fr; gap: 0.3rem; }
-  .dashboard-loading__stage-spacer { display: none; }
-  .dashboard-loading__stage-labels { margin-left: 0.5rem; }
-  .dashboard-loading__track-row { min-height: 7.95rem; grid-template-columns: 1fr; gap: 0.9rem; }
-  .dashboard-loading__track { margin-left: 0.5rem; }
+.dashboard-loading__inspector-items { display: flex; flex-wrap: wrap; gap: 0.32rem 0.42rem; }
+.dashboard-loading__inspector-items span { width: 3.4rem; height: 1.25rem; border-radius: var(--radius-xs); }
+.dashboard-loading__inspector-items span:nth-child(2) { width: 4.3rem; }
+.dashboard-loading__inspector-items span:nth-child(3) { width: 2.9rem; }
+.dashboard-loading__inspector-items span:nth-child(4) { width: 4.8rem; }
+
+.dashboard-loading__focus-interests {
+  margin-top: 1rem;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem 1.25rem;
+  padding: 0.78rem 1.15rem;
+}
+
+.dashboard-loading__focus-interests-main {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+}
+
+.dashboard-loading__focus-interests-head { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.48rem; }
+.dashboard-loading__focus-interests-icon { width: 0.95rem; height: 0.95rem; flex: 0 0 auto; }
+.dashboard-loading__focus-interests-label { width: 5.5rem; height: 0.78rem; border-radius: var(--radius-control); }
+.dashboard-loading__focus-interests-list { display: flex; flex-wrap: wrap; gap: 0.4rem 0.5rem; }
+.dashboard-loading__focus-interests-list span { width: 4.5rem; height: 1.55rem; border-radius: var(--radius-pill); }
+.dashboard-loading__focus-interests-list span:nth-child(2) { width: 4.5rem; }
+.dashboard-loading__focus-interests-list span:nth-child(3) { width: 5.5rem; }
+.dashboard-loading__focus-interests-list span:nth-child(4) { width: 3.4rem; }
+
+.dashboard-loading__focus-footnote { flex: 0 0 auto; }
+.dashboard-loading__focus-footnote span { display: block; width: 12.5rem; height: 0.72rem; border-radius: var(--radius-control); }
+
+
+@media (min-width: 981px) and (min-height: 640px) {
+  .dashboard-loading__shell {
+    height: 100svh;
+    align-items: stretch;
+  }
+  .dashboard-loading__panel {
+    height: 100%;
+    min-height: 0;
+  }
+  :is(.dashboard-loading__panel--focus, .dashboard-loading__panel--pulse) {
+    justify-content: safe center;
+  }
+  .dashboard-loading__panel--pulse > .pulse-panel {
+    flex: 0 1 auto;
+    height: auto;
+    padding: 0;
+  }
+  .dashboard-loading__panel-heading {
+    flex: 0 0 auto;
+    margin-bottom: clamp(0.6rem, 1.4svh, 1.05rem);
+  }
+  .dashboard-loading__focus-stage {
+    flex: 0 1 auto;
+    min-height: 0;
+    gap: clamp(0.75rem, 1.4vw, 1rem);
+  }
+  .dashboard-loading__focus-orbit,
+  .dashboard-loading__focus-inspector {
+    min-height: 0;
+  }
+  .dashboard-loading__focus-bar {
+    min-height: 0;
+    padding: 0.62rem clamp(0.95rem, 1.4vw, 1.15rem);
+  }
+  .dashboard-loading__focus-orbit-wrap {
+    container-type: size;
+    padding: 0.35rem;
+  }
+  .dashboard-loading__focus-orbit-viewport {
+    flex: 0 0 auto;
+    width: min(100cqi, calc(100cqb * 600 / 428));
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+  .dashboard-loading__inspector-list {
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 0.6rem;
+    padding: 0.8rem clamp(0.85rem, 1.3vw, 1rem);
+  }
+  .dashboard-loading__inspector-card {
+    gap: 0.46rem;
+    padding: 0.72rem 0.95rem;
+  }
+  .dashboard-loading__focus-interests {
+    flex: 0 0 auto;
+    margin-top: clamp(0.7rem, 1.3svh, 1rem);
+    padding: 0.68rem clamp(0.95rem, 1.4vw, 1.15rem);
+  }
+}
+
+@media (min-width: 981px) and (min-height: 640px) and (max-height: 760px) {
+  .dashboard-loading__focus-bar {
+    padding: 0.5rem 0.95rem;
+  }
+  .dashboard-loading__inspector-list {
+    gap: 0.46rem;
+    padding: 0.62rem 0.85rem;
+  }
+  .dashboard-loading__inspector-card {
+    gap: 0.34rem;
+    padding: 0.54rem 0.88rem;
+  }
+  .dashboard-loading__focus-interests {
+    padding: 0.55rem 0.95rem;
+  }
+}
+
+@media (max-width: 980px) {
+  .dashboard-loading__focus-stage { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-loading__focus-orbit-viewport { max-width: 38rem; margin-inline: auto; }
 }
 
 @media (max-width: 700px) {
@@ -383,12 +463,11 @@ const emptyPulse = createEmptyPulse();
 }
 
 @media (max-width: 760px) {
-  .dashboard-loading__focus-journey-bar { min-height: 2.64rem; padding: 0.62rem 0.9rem; }
-  .dashboard-loading__focus-journey-body { padding: 0.95rem 0.9rem 0.2rem; }
-  .dashboard-loading__focus-footnote { min-height: 2.45rem; padding: 0.6rem 0.95rem; }
-  .dashboard-loading__focus-interests-head { min-height: 2.64rem; padding: 0.62rem 0.9rem; }
-  .dashboard-loading__focus-interests-hint { display: none; }
-  .dashboard-loading__focus-interests-list { padding: 0.8rem 0.9rem 0.9rem; }
+  .dashboard-loading__focus-bar { min-height: 2.5rem; padding: 0.62rem 0.9rem; }
+  .dashboard-loading__inspector-list { padding: 0.85rem 0.9rem; }
+  .dashboard-loading__inspector-card { padding: 0.78rem 0.85rem; }
+  .dashboard-loading__focus-interests { padding: 0.72rem 0.9rem; }
+  .dashboard-loading__focus-footnote { width: 100%; border-top: 1px solid var(--border-subtle); padding-top: 0.58rem; }
 }
 
 @media (max-width: 620px) {
@@ -396,12 +475,12 @@ const emptyPulse = createEmptyPulse();
   .dashboard-loading__panel-heading--focus .dashboard-loading__heading-line--description-2 { display: none; }
 }
 
-
-@media (max-width: 380px) {
-  .dashboard-loading__track-row:last-child { min-height: 9.35rem; }
+@media (max-width: 560px) {
+  .dashboard-loading__focus-orbit-viewport { padding: 0; }
+  .dashboard-loading__focus-orbit-readout { display: flex; }
 }
 
-@media (max-width: 460px) {
+@media (max-width: 420px) {
   .dashboard-loading__focus-meta { display: none; }
 }
 </style>

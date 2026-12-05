@@ -91,6 +91,10 @@
     "description": "系统补充计算机与后端开发基础，持续建设开源项目，并探索智能体与软件工程工作流的结合。",
     "journeyCommand": "focus --journey",
     "fileMeta": "3 个方向 · 持续进行",
+    "constellationTitle": "极光星轨",
+    "constellationHint": "按阶段轨道分布",
+    "constellationAria": "近期方向阶段星轨图",
+    "inspectorTitle": "方向检视",
     "stages": ["探索", "学习", "开发", "应用"],
     "mainComment": "Learning, building, documenting.",
     "exploring": {
@@ -105,7 +109,7 @@
       },
       "open-source": {
         "label": "开源建设",
-        "items": ["架构", "文档工程", "开源协作"]
+        "items": ["组件库", "文档站点", "发布维护"]
       },
       "agentic-development": {
         "label": "智能体开发",
@@ -122,6 +126,8 @@
     },
     "updated": "更新于 {date}",
     "notUpdated": "暂无更新时间",
+    "unavailableTitle": "GitHub 动态暂不可用",
+    "errorTitle": "GitHub 数据加载失败",
     "unavailable": "GitHub 活动数据暂时无法获取。这里不会展示模拟的贡献记录。",
     "fallbackProjects": "查看我的项目",
     "fallbackGithub": "前往 GitHub",
@@ -166,40 +172,5 @@
   },
   "footer": {
     "aria": "网站页脚"
-  },
-  "design": {
-    "title": "极光玻璃",
-    "description": "从 Dock 与快捷链接提炼的项目专属 UI 标准。",
-    "buttons": {
-      "title": "UiButton",
-      "hint": "variant：primary / secondary / ghost · size：sm / md / lg（Neoverse-UI 命令控件）",
-      "overview": "总览",
-      "docs": "文档",
-      "contact": "联系我"
-    },
-    "segmented": {
-      "title": "UiSegmentedControl",
-      "hint": "内置滑动指示器与 aria-pressed 无障碍契约。",
-      "ariaLabel": "分段控件演示",
-      "preview": "预览",
-      "code": "代码"
-    },
-    "tokens": {
-      "title": "核心 Token",
-      "hint": "来自 tokens.css 的强调色、表面与极光玻璃填充。"
-    },
-    "motion": {
-      "title": "首页进入动效",
-      "hint": "按内容层级分阶段进入，让页面易读，同时避免最后的状态行产生迟滞感。",
-      "delay": "{value} ms",
-      "rows": {
-        "header": "Hero 标题",
-        "avatar": "头像",
-        "copy": "介绍文字",
-        "links": "快捷链接",
-        "status": "Currently Building"
-      },
-      "note": "状态行在最后一个快捷链接开始进入时同步播放，并保持标准的 360 ms 淡入。"
-    }
   }
 }

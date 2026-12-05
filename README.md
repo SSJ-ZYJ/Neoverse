@@ -42,7 +42,6 @@ An animated city scene carries across pages, while frosted-glass cards and a bot
 | `/projects` | A selection of projects and previews |
 | `/focus` | The engineering topics I'm focused on |
 | `/pulse` | GitHub contributions, recent commits, and activity |
-| `/design` | Design-system reference, kept out of the main navigation and search index |
 
 Project previews load live documentation metadata and blog RSS entries. Preview panels size to their content rather than a fixed aspect ratio, and list rows must not shrink below their text height; otherwise clamped titles can collapse to zero height. Unavailable sources use the explicit unavailable state.
 
@@ -112,9 +111,9 @@ NUXT_GITHUB_TOKEN=
 app/
   app.vue
   assets/css/                 # Design tokens, global styles, and dock styles
-  components/                 # Shared shell plus home, focus, pulse, project, navigation, and design views
+  components/                 # Shared shell plus home, focus, pulse, project, and navigation views
   composables/                # Navigation, transitions, city motion, and data helpers
-  pages/                      # Home, projects, focus, pulse, and design routes
+  pages/                      # Home, projects, focus, and pulse routes
 i18n/
   i18n.config.ts
   locales/                    # English and Simplified Chinese

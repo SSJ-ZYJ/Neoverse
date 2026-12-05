@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { createGlassRenderer } from '@neoverse-ui/glass-runtime';
-import { UiScrollbar } from '@neoverse-ui/vue';
+import { attachLayoutSizeMotion } from '@neoverse-ui/motion';
+import { presence, UiScrollbar } from '@neoverse-ui/vue';
 import { NAV_ITEMS } from '#shared/constants';
 import { cssTimeToMilliseconds } from '~/utils/homeIntroTiming';
 
@@ -8,10 +9,42 @@ const STARTUP_LOCALE_CODES = ['en', 'zh-CN'] as const;
 const { t, locale, loadLocaleMessages } = useI18n();
 const route = useRoute();
 const { isRouteTransitioning } = useRouteTransitionState();
-const glassRenderer = import.meta.client ? createGlassRenderer() : undefined;
+const viewContent = ref<HTMLElement | null>(null);
+// Persistent Neoverse-UI cards, surfaces, and controls opt into smooth size
+// motion through the shared marker contract; loading skeletons and the opening
+// intro keep their own choreography.
+const SIZE_MOTION_TARGETS =
+  '[data-neoverse-size-motion]:not(.dashboard-loading *, .home-intro *, [data-size-motion-ignore])';
+const SIZE_MOTION_LABELS = '[data-neoverse-size-motion-label]';
 
-onMounted(() => glassRenderer?.mount());
-onBeforeUnmount(() => glassRenderer?.destroy());
+const glassRenderer = import.meta.client ? createGlassRenderer() : undefined;
+let detachControlSizeMotion: (() => void) | undefined;
+
+onMounted(() => {
+  glassRenderer?.mount();
+  const root = document.getElementById('__nuxt') ?? document.body;
+  detachControlSizeMotion = attachLayoutSizeMotion(root, {
+    targets: SIZE_MOTION_TARGETS,
+    singleLineLabels: SIZE_MOTION_LABELS,
+    attributes: [
+      'class',
+      'data-size',
+      'data-scale',
+      'data-density',
+      'data-compact',
+      'data-variant',
+      'data-surface',
+      'data-empty-state-variant',
+      'data-orientation',
+      'hidden',
+    ],
+  });
+});
+onBeforeUnmount(() => {
+  detachControlSizeMotion?.();
+  detachControlSizeMotion = undefined;
+  glassRenderer?.destroy();
+});
 
 const isBooting = ref(true);
 const homeIntroPending = ref(route.path === '/');
@@ -70,6 +103,137 @@ function finishHomeIntro() {
   homeIntroPending.value = false;
   homeIntroPlaying.value = false;
 }
+let routeNavigationId = 0;
+let activeSlideNavigationId = 0;
+let settledEnterNavigationId = 0;
+let pendingSlideResumeFrame: number | undefined;
+let pendingSlideResumeTimer: number | undefined;
+let pendingSlideResumeNavId = 0;
+const activeLeavingPages = new Set<Element>();
+const enteringPageNavigation = new WeakMap<Element, number>();
+let removeRouteGuard: (() => void) | undefined;
+
+function clearPendingSlideResume() {
+  if (pendingSlideResumeFrame !== undefined) {
+    cancelAnimationFrame(pendingSlideResumeFrame);
+    pendingSlideResumeFrame = undefined;
+  }
+  window.clearTimeout(pendingSlideResumeTimer);
+  pendingSlideResumeTimer = undefined;
+  pendingSlideResumeNavId = 0;
+}
+
+function pruneLeavingPages() {
+  for (const el of activeLeavingPages) {
+    if (!el.isConnected) activeLeavingPages.delete(el);
+  }
+}
+
+function hasMovingRoutePage(): boolean {
+  const pages = viewContent.value?.querySelectorAll('.neoverse-page');
+  if (!pages) return false;
+  for (const page of pages) {
+    if (
+      page.classList.contains('route-forward-enter-active') ||
+      page.classList.contains('route-forward-leave-active') ||
+      page.classList.contains('route-back-enter-active') ||
+      page.classList.contains('route-back-leave-active')
+    ) {
+      return true;
+    }
+    if (
+      typeof page.getAnimations === 'function' &&
+      page.getAnimations().some((animation) => animation.playState === 'running' || animation.pending)
+    ) {
+      return true;
+    }
+    if (Math.abs(page.getBoundingClientRect().left) > 0.5) {
+      return true;
+    }
+    const transform = getComputedStyle(page).transform;
+    if (!transform || transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)') continue;
+    if (typeof DOMMatrixReadOnly === 'function') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      if (Math.hypot(matrix.m41, matrix.m42) > 0.5) return true;
+    } else {
+      return true;
+    }
+  }
+  return false;
+}
+
+function completeSlideResume(navId: number) {
+  pruneLeavingPages();
+  clearPendingSlideResume();
+  if (navId !== routeNavigationId || activeSlideNavigationId !== navId || activeLeavingPages.size > 0) return;
+  window.clearTimeout(routeTransitionFailsafe);
+  routeTransitionFailsafe = undefined;
+  activeSlideNavigationId = 0;
+  glassRenderer?.resume();
+}
+
+function scheduleSlideGlassResume(navId: number) {
+  pruneLeavingPages();
+  if (navId !== routeNavigationId || activeSlideNavigationId !== navId || settledEnterNavigationId !== navId) {
+    return;
+  }
+  if (
+    pendingSlideResumeNavId === navId &&
+    (pendingSlideResumeFrame !== undefined || pendingSlideResumeTimer !== undefined)
+  ) {
+    return;
+  }
+  clearPendingSlideResume();
+  pendingSlideResumeNavId = navId;
+  const deadline = performance.now() + 1200;
+  let settledFrames = 0;
+  const step = () => {
+    pendingSlideResumeFrame = undefined;
+    pruneLeavingPages();
+    if (navId !== routeNavigationId || activeSlideNavigationId !== navId) return;
+    if (activeLeavingPages.size > 0 || hasMovingRoutePage()) {
+      settledFrames = 0;
+      if (performance.now() < deadline) {
+        pendingSlideResumeFrame = requestAnimationFrame(step);
+        return;
+      }
+    } else {
+      settledFrames += 1;
+      if (settledFrames < 2) {
+        pendingSlideResumeFrame = requestAnimationFrame(step);
+        return;
+      }
+    }
+    if (activeLeavingPages.size === 0) completeSlideResume(navId);
+  };
+  const scheduleFallback = (delayMs: number) => {
+    window.clearTimeout(pendingSlideResumeTimer);
+    pendingSlideResumeTimer = window.setTimeout(() => {
+      pendingSlideResumeTimer = undefined;
+      pruneLeavingPages();
+      if (navId !== routeNavigationId || activeSlideNavigationId !== navId) return;
+      if (!document.hidden && (activeLeavingPages.size > 0 || hasMovingRoutePage()) && performance.now() < deadline) {
+        scheduleFallback(150);
+        return;
+      }
+      if (activeLeavingPages.size === 0) completeSlideResume(navId);
+    }, delayMs);
+  };
+  pendingSlideResumeFrame = requestAnimationFrame(step);
+  scheduleFallback(650);
+}
+
+function handlePageLeaveDone(el: Element) {
+  activeLeavingPages.delete(el);
+  pruneLeavingPages();
+  if (activeLeavingPages.size > 0) return;
+  if (activeSlideNavigationId === routeNavigationId) {
+    scheduleSlideGlassResume(routeNavigationId);
+  } else if (activeSlideNavigationId === 0) {
+    glassRenderer?.resume();
+  }
+}
+
 const pageTransitionName = ref('route-forward');
 const viewIndex = (path: string) =>
   Math.max(
@@ -80,14 +244,24 @@ const pageTransition = computed(() => ({
   name: pageTransitionName.value,
   onBeforeLeave: (el: Element) => {
     (el as HTMLElement).style.setProperty('--route-leave-shift', `${-leaveScrollOffset}px`);
+    activeLeavingPages.add(el);
+    clearPendingSlideResume();
+  },
+  onAfterLeave: handlePageLeaveDone,
+  onLeaveCancelled: handlePageLeaveDone,
+  onBeforeEnter: (el: Element) => {
+    enteringPageNavigation.set(el, routeNavigationId);
+    armRouteTransitionFailsafe(routeNavigationId);
   },
   onAfterEnter: settleStageAfterEnter,
+  onEnterCancelled: (el: Element) => {
+    enteringPageNavigation.delete(el);
+  },
 }));
 const skeletonView = computed(() => {
   if (route.path === '/projects') return 'projects';
   if (route.path === '/focus') return 'focus';
   if (route.path === '/pulse') return 'pulse';
-  if (route.path === '/design') return 'design';
   return 'home';
 });
 const isSectionPath = (path: string) => NAV_ITEMS.some((item) => item.path === path && item.path !== '/');
@@ -96,12 +270,25 @@ const isSectionPath = (path: string) => NAV_ITEMS.some((item) => item.path === p
 // pulse 页会卡在骨架屏并显示旧数据。正常路径仍由 settleStageAfterEnter /
 // completeCityTransition 提前复位，这里只挂一个兜底计时器。
 let routeTransitionFailsafe: number | undefined;
-const armRouteTransitionFailsafe = () => {
+const armRouteTransitionFailsafe = (navId: number, attempts = 0) => {
   window.clearTimeout(routeTransitionFailsafe);
-  routeTransitionFailsafe = window.setTimeout(() => {
-    routeTransitionFailsafe = undefined;
-    isRouteTransitioning.value = false;
-  }, 1500);
+  routeTransitionFailsafe = window.setTimeout(
+    () => {
+      if (navId !== routeNavigationId) return;
+      pruneLeavingPages();
+      if (!document.hidden && (activeLeavingPages.size > 0 || hasMovingRoutePage()) && attempts < 3) {
+        armRouteTransitionFailsafe(navId, attempts + 1);
+        return;
+      }
+      routeTransitionFailsafe = undefined;
+      clearPendingSlideResume();
+      activeLeavingPages.clear();
+      activeSlideNavigationId = 0;
+      isRouteTransitioning.value = false;
+      glassRenderer?.resume();
+    },
+    attempts === 0 ? 1500 : 400,
+  );
 };
 
 let scrollLockTimer: number | undefined;
@@ -151,13 +338,26 @@ function completeCityTransition(direction: 'from-home' | 'to-home') {
   cityTransitionDirection.value = null;
 }
 
-function settleStageAfterEnter() {
+function settleStageAfterEnter(el?: Element) {
+  const enterNavId = el ? enteringPageNavigation.get(el) : undefined;
+  if (el) enteringPageNavigation.delete(el);
+  if (routeNavigationId > 0 && enterNavId !== routeNavigationId) return;
+  settledEnterNavigationId = enterNavId ?? routeNavigationId;
+  pruneLeavingPages();
+  // 整页平移结束后让共享 Glass 渲染器做一次完整刷新，使边缘与落定 DOM 对齐。
+  if (activeSlideNavigationId === settledEnterNavigationId) {
+    scheduleSlideGlassResume(settledEnterNavigationId);
+  } else if (activeSlideNavigationId === 0 && activeLeavingPages.size === 0) {
+    glassRenderer?.resume();
+  }
   const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isNormalHomeReturn =
     stageTargetPath.value === '/' && cityTransitionDirection.value === 'to-home' && !isReducedMotion;
   if (!isNormalHomeReturn) isRouteTransitioning.value = false;
-  window.clearTimeout(routeTransitionFailsafe);
-  routeTransitionFailsafe = undefined;
+  if (activeSlideNavigationId === 0) {
+    window.clearTimeout(routeTransitionFailsafe);
+    routeTransitionFailsafe = undefined;
+  }
   document.documentElement.classList.remove('route-transition-scroll-lock');
   window.clearTimeout(scrollLockTimer);
 
@@ -180,8 +380,12 @@ function settleStageAfterEnter() {
 // 会晚于过渡开始才触发，导致本次过渡用到上一次的过渡名（方向错乱）。因此
 // 全部逻辑放在 router.beforeEach 里 —— 它严格早于任何渲染/过渡。
 if (import.meta.client) {
-  useRouter().beforeEach((to, from) => {
+  removeRouteGuard = useRouter().beforeEach((to, from) => {
     if (!from || to.path === from.path) return;
+    routeNavigationId += 1;
+    settledEnterNavigationId = 0;
+    pruneLeavingPages();
+    clearPendingSlideResume();
     if (homeIntroPending.value) finishHomeIntro();
     homeIntroPlayed.value = false;
     bottomChromeEntering.value = false;
@@ -189,7 +393,7 @@ if (import.meta.client) {
     window.clearTimeout(bootRevealCleanupTimer);
     bootRevealCleanupTimer = undefined;
     isRouteTransitioning.value = true;
-    armRouteTransitionFailsafe();
+    armRouteTransitionFailsafe(routeNavigationId);
     // 主页与三个正式子页共享同一段城市构图：涉及主页时由背景完成
     // 推近/拉远，子页内容只做轻微位移；只有 dock 内的非主页之间才整屏平移。
     if (to.path === '/') {
@@ -201,6 +405,16 @@ if (import.meta.client) {
       cityTransitionDirection.value = isSectionPath(to.path) ? 'from-home' : null;
     } else {
       pageTransitionName.value = viewIndex(to.path) >= viewIndex(from.path) ? 'route-forward' : 'route-back';
+    }
+    // 子页之间的整屏横滑只做位移：暂停共享 Glass 渲染器的逐帧重枚举与遮挡
+    // 命中测试，过渡结束（settleStageAfterEnter / 兜底计时器）再一次性刷新。
+    // 主页往返涉及缩放/相机编排，不走轻量路径。
+    if (pageTransitionName.value === 'route-forward' || pageTransitionName.value === 'route-back') {
+      activeSlideNavigationId = routeNavigationId;
+      glassRenderer?.suspend(viewContent.value ? { exclude: viewContent.value } : undefined);
+    } else {
+      activeSlideNavigationId = 0;
+      if (activeLeavingPages.size === 0) glassRenderer?.resume();
     }
     stageTargetPath.value = to.path;
     if (isSectionPath(to.path)) {
@@ -250,6 +464,12 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   bootDisposed = true;
   clearBootSchedule();
+  clearPendingSlideResume();
+  window.clearTimeout(routeTransitionFailsafe);
+  window.clearTimeout(scrollLockTimer);
+  activeLeavingPages.clear();
+  removeRouteGuard?.();
+  removeRouteGuard = undefined;
 });
 </script>
 
@@ -261,8 +481,8 @@ onBeforeUnmount(() => {
     @reveal="finishBoot"
     @complete="finishHomeIntro"
   />
-  <Transition name="boot-loading" @before-leave="retireLoadingLayer">
-    <DashboardSkeleton v-if="!homeIntroPending && isBooting" :view="skeletonView" />
+  <Transition name="nv" @before-leave="retireLoadingLayer">
+    <DashboardSkeleton v-if="!homeIntroPending && isBooting" :view="skeletonView" v-bind="presence('fade')" />
   </Transition>
   <div
     class="app-view-stage"
@@ -285,7 +505,7 @@ onBeforeUnmount(() => {
       @transition-end="completeCityTransition"
     />
     <div
-      class="app-view-content"
+      ref="viewContent" class="app-view-content"
       :class="{ 'app-view-content--booting': isBooting }"
       :aria-hidden="isBooting"
       :inert="isBooting"
@@ -312,7 +532,7 @@ onBeforeUnmount(() => {
 <style>
 .bottom-chrome {
   position: fixed;
-  z-index: 50;
+  z-index: var(--neoverse-layout-layer-toast);
   right: 0;
   bottom: 0;
   left: 0;
@@ -333,18 +553,14 @@ onBeforeUnmount(() => {
 #__nuxt .bottom-chrome[inert] {
   display: grid;
   visibility: hidden;
+  opacity: 0;
 }
 /* Fade only ordinary foreground copy. The fading skeleton supplies the
    full-page handoff without compositing any real glass surface or ancestor. */
 .app-view-stage--boot-revealed :is(.panel-title, .panel-description, .project-card__copy),
-.bottom-chrome--boot-revealed :is(svg, .site-footer__filing) {
+.bottom-chrome--boot-revealed :is(svg, .ui-navigation-item__label, .ui-control-surface__indicator, .ui-segmented-control__option, .site-footer__filing) {
   animation: boot-content-reveal var(--motion-loading-reveal) var(--motion-ease-emphasized) backwards;
 }
-.boot-loading-leave-active {
-  transition: opacity var(--motion-loading-exit) var(--motion-ease-standard);
-  pointer-events: none;
-}
-.boot-loading-leave-to { opacity: 0; }
 @keyframes boot-content-reveal {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -353,16 +569,7 @@ onBeforeUnmount(() => {
    branch is only a clipped overlay, so removing it cannot shrink the carrier. */
 .loading-swap { position: relative; display: grid; min-width: 0; }
 .loading-swap > * { grid-area: 1 / 1; min-width: 0; }
-.loading-swap > .loading-swap-leave-active { position: absolute; inset: 0; overflow: hidden; }
-.loading-swap-enter-active {
-  transition: opacity var(--motion-loading-reveal) var(--motion-ease-emphasized);
-}
-.loading-swap-leave-active {
-  transition: opacity var(--motion-loading-exit) var(--motion-ease-standard);
-  pointer-events: none !important;
-}
-.loading-swap-enter-from,
-.loading-swap-leave-to { opacity: 0; }
+.loading-swap > .nv-leave-active { position: absolute; inset: 0; overflow: hidden; }
 .app-view-content--booting .home-panel__header,
 .app-view-content--booting .home-avatar,
 .app-view-content--booting .home-panel__copy,
@@ -431,7 +638,7 @@ onBeforeUnmount(() => {
 .route-forward-leave-active,
 .route-back-enter-active,
 .route-back-leave-active {
-  transition: transform 350ms var(--motion-ease-emphasized);
+  transition: transform var(--motion-route-slide) var(--motion-ease-emphasized);
   will-change: transform;
 }
 .route-forward-enter-active,
@@ -492,10 +699,7 @@ onBeforeUnmount(() => {
 html.route-transition-scroll-lock { overflow: hidden !important; }
 @media (prefers-reduced-motion: reduce) {
   .app-view-stage--boot-revealed :is(.panel-title, .panel-description, .project-card__copy),
-  .bottom-chrome--boot-revealed :is(svg, .site-footer__filing) { animation-duration: var(--motion-reduced-feedback); }
-  .boot-loading-leave-active,
-  .loading-swap-enter-active,
-  .loading-swap-leave-active { transition-duration: var(--motion-reduced-feedback); }
+  .bottom-chrome--boot-revealed :is(svg, .ui-navigation-item__label, .ui-control-surface__indicator, .ui-segmented-control__option, .site-footer__filing) { animation-duration: var(--motion-reduced-feedback); }
   .app-view-stage.app-view-stage--intro-played :is(.home-avatar, .home-panel__copy, .home-socials a),
   .bottom-chrome--intro-reveal {
     opacity: 1;
@@ -507,7 +711,7 @@ html.route-transition-scroll-lock { overflow: hidden !important; }
   .route-forward-leave-active,
   .route-back-enter-active,
   .route-back-leave-active {
-    transition: opacity 240ms var(--motion-ease-standard);
+    transition: opacity var(--motion-reduced-feedback) var(--motion-ease-standard);
     will-change: opacity;
   }
   .route-forward-enter-from,

@@ -1,5 +1,18 @@
+import type { FSWatcher } from 'node:fs';
+import { existsSync, readdirSync, watch } from 'node:fs';
+import { join } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import Icons from 'unplugin-icons/vite';
+
+function collectDirectories(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  const directories = [dir];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+    directories.push(...collectDirectories(join(dir, entry.name)));
+  }
+  return directories;
+}
 
 const criticalShellStyles = `
 html {
@@ -174,11 +187,56 @@ export default defineNuxtConfig({
   devServer: { port: 3006, host: 'localhost' },
   css: ['~/assets/css/main.css'],
   build: {
-    // These packages emit extensionless relative ESM imports. Let Vite
-    // resolve them during development SSR instead of delegating to Node.
-    transpile: ['@neoverse-ui/glass-runtime', '@neoverse-ui/motion'],
+    // Resolve Neoverse UI packages through Vite in development SSR instead of
+    // delegating to Node so extensionless ESM imports work and reloads do not
+    // pin pre-sync `@neoverse-ui/vue` copies in Node's ESM cache.
+    transpile: ['@neoverse-ui/glass-runtime', '@neoverse-ui/motion', '@neoverse-ui/vue'],
   },
-  modules: ['@nuxtjs/i18n'],
+  modules: [
+    '@nuxtjs/i18n',
+    (_options, nuxt) => {
+      if (!nuxt.options.dev) return;
+      const watchers: FSWatcher[] = [];
+      let restartTimer: ReturnType<typeof setTimeout> | undefined;
+      let restarting = false;
+
+      const closeWatchers = () => {
+        if (restartTimer !== undefined) {
+          clearTimeout(restartTimer);
+          restartTimer = undefined;
+        }
+        while (watchers.length > 0) watchers.pop()?.close();
+      };
+
+      const scheduleRestart = () => {
+        if (restarting) return;
+        if (restartTimer !== undefined) clearTimeout(restartTimer);
+        restartTimer = setTimeout(() => {
+          restartTimer = undefined;
+          restarting = true;
+          closeWatchers();
+          void nuxt.callHook('restart', { hard: true });
+        }, 250);
+      };
+
+      nuxt.hook('listen', () => {
+        closeWatchers();
+        const uiScope = join(nuxt.options.rootDir, 'node_modules', '@neoverse-ui');
+        if (!existsSync(uiScope)) return;
+        for (const entry of readdirSync(uiScope, { withFileTypes: true })) {
+          if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+          const distDir = join(uiScope, entry.name, 'dist');
+          for (const dir of collectDirectories(distDir)) {
+            const watcher = watch(dir, scheduleRestart);
+            watcher.on('error', () => undefined);
+            watchers.push(watcher);
+          }
+        }
+      });
+
+      nuxt.hook('close', closeWatchers);
+    },
+  ],
   i18n: {
     locales: [
       { code: 'en', language: 'en-US', name: 'English', file: 'en.json' },
@@ -198,7 +256,34 @@ export default defineNuxtConfig({
     },
   },
   vite: {
-    plugins: [tailwindcss(), Icons({ compiler: 'vue3' })],
+    optimizeDeps: {
+      // `@neoverse-ui/vue` ships a single ESM bundle whose only external import is `vue`.
+      // Excluding it prevents Vite from pinning a stale prebundle across `ui:sync` updates,
+      // which would otherwise mismatch SSR markup and synced CSS.
+      exclude: ['@neoverse-ui/vue'],
+    },
+    plugins: [
+      {
+        // Vite 8.4 deprecates `css.devSourcemap`, which Nuxt 4.7 still derives
+        // from `sourcemap.client` / `sourcemap.server`. Translate the value so
+        // development CSS sourcemaps keep working without the upstream warning.
+        name: 'neoverse:css-dev-sourcemap',
+        config(config) {
+          const cssSourcemap = config.css?.devSourcemap;
+          if (cssSourcemap === undefined || !config.css) return;
+          delete config.css.devSourcemap;
+          if (config.dev?.sourcemap === true) return;
+          config.dev ??= {};
+          if (typeof config.dev.sourcemap === 'object') {
+            config.dev.sourcemap.css ??= cssSourcemap;
+          } else {
+            config.dev.sourcemap = { js: true, css: cssSourcemap };
+          }
+        },
+      },
+      tailwindcss(),
+      Icons({ compiler: 'vue3' }),
+    ],
   },
   postcss: {
     // Tailwind 4 handles prefixing. Autoprefixer cannot parse the UI bundle's
@@ -228,7 +313,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      htmlAttrs: { 'data-theme': 'dark' },
+      htmlAttrs: { 'data-theme': 'dark', 'data-neoverse-material': 'glass' },
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'theme-color', content: '#050b14' },
