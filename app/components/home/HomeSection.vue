@@ -20,6 +20,7 @@ const LINK_ICONS: Record<string, Component> = {
 
 const props = withDefaults(defineProps<{ skeleton?: boolean }>(), { skeleton: false });
 const { t } = useI18n();
+const localePath = useLocalePath();
 const avatarLoaded = ref(false);
 const avatarImg = ref<HTMLImageElement | null>(null);
 const homeStatusStyle = {
@@ -51,7 +52,7 @@ onMounted(() => {
       <span v-if="skeleton" class="home-brand home-brand--skeleton" aria-hidden="true">
         <UiSkeleton variant="rect" radius="var(--radius-control)" class="home-brand__mark" />
       </span>
-      <NuxtLink v-else class="home-brand" to="/" :aria-label="t('home.brandAria')">
+      <NuxtLink v-else class="home-brand" :to="localePath('/')" :aria-label="t('home.brandAria')">
         <NeoverseWordmark class="home-brand__mark" />
       </NuxtLink>
     </header>
@@ -305,6 +306,8 @@ onMounted(() => {
 .home-avatar img { grid-area: 1 / 1; }
 .home-avatar img { display: block; width: 100%; height: 100%; opacity: 0; border-radius: 20%; object-fit: cover; transition: opacity var(--motion-standard) var(--motion-ease-standard); }
 .home-avatar img.is-loaded { opacity: 1; }
+:global(html:not(.neoverse-boot-active) .home-avatar img) { opacity: 1; }
+:global(html:not(.neoverse-boot-active) .home-avatar__skeleton) { display: none; }
 .home-panel__copy { grid-area: identity; min-width: 0; align-self: center; }
 .home-panel__kicker { margin: 0 0 0.6rem; color: var(--accent-secondary); font-size: var(--text-lead); font-weight: var(--weight-bold); letter-spacing: 0.01em; }
 .home-panel h1 { margin: 0; color: var(--neoverse-color-white); font-size: var(--text-display-xl); font-weight: var(--weight-display); letter-spacing: var(--neoverse-typography-display-lg-letter-spacing); line-height: var(--neoverse-typography-display-lg-line-height); text-shadow: 0 8px 28px color-mix(in srgb, var(--neoverse-color-black) 28%, transparent); }

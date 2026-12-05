@@ -4,6 +4,7 @@ import { UiDock, UiNavigationItem, UiSegmentedControl } from '@neoverse-ui/vue';
 import type { Component } from 'vue';
 import type { ViewId } from '#shared/constants';
 import { NAV_ITEMS } from '#shared/constants';
+import { localizedPath } from '#shared/seo';
 import IconLucideActivity from '~icons/lucide/activity';
 import IconLucideFolderOpen from '~icons/lucide/folder-open';
 import IconLucideHouse from '~icons/lucide/house';
@@ -35,11 +36,13 @@ async function navigateFromDock(event: MouseEvent, item: (typeof navItems)[numbe
   pendingView.value = item.id;
   // Keep NuxtLink's native link behavior and prefetch. Only ordinary in-app clicks
   // need a tracked push so a canceled request cannot clear a newer selection.
-  await router.push(item.path).catch(() => undefined);
+  await router.push(localizedPath(item.path, requestedLocale.value)).catch(() => undefined);
   if (navigation === dockNavigationId) pendingView.value = undefined;
 }
 
-const { t, locale, setLocaleCookie, locales } = useI18n();
+const { t, locale, setLocale, locales } = useI18n();
+const route = useRoute();
+const alternateLocale = computed(() => (locale.value === 'en' ? 'zh-CN' : 'en'));
 const compactNavigation = ref(false);
 let compactNavigationQuery: MediaQueryList | undefined;
 const compactBreakpointToken = '--dock-compact-breakpoint';
@@ -79,20 +82,19 @@ watch(locale, (next) => {
   requestedLocale.value = next === 'zh-CN' ? 'zh-CN' : 'en';
 });
 
-// Both locale messages are preloaded; direct assignment inside
-// animateAppearanceChange crossfades copy while keeping the language thumb live.
+// Keep the appearance transition while i18n changes the actual localized URL.
 function selectLocale(value: string) {
   if ((value !== 'en' && value !== 'zh-CN') || value === requestedLocale.value) return;
   requestedLocale.value = value;
-  setLocaleCookie(value);
   void animateAppearanceChange(
-    () => {
-      locale.value = value;
-      document.documentElement.lang = value;
-      return nextTick();
+    async () => {
+      await setLocale(value);
+      await nextTick();
     },
     { kind: 'locale' },
-  );
+  ).catch(() => {
+    requestedLocale.value = locale.value === 'zh-CN' ? 'zh-CN' : 'en';
+  });
 }
 </script>
 
@@ -108,7 +110,7 @@ function selectLocale(value: string) {
       v-for="item in navItems"
       :key="item.id"
       :as="appLink"
-      :to="item.path"
+      :to="localizedPath(item.path, locale === 'zh-CN' ? 'zh-CN' : 'en')"
       :label="t(`nav.${item.id}`)"
       :compact="compactNavigation"
       :active="selectedView === item.id"
@@ -123,6 +125,7 @@ function selectLocale(value: string) {
     </UiNavigationItem>
 
     <template #trailing>
+      <a class="bottom-dock__locale-fallback" :href="localizedPath(route.path, alternateLocale)" :hreflang="alternateLocale">{{ alternateLocale === 'en' ? t('language.options.english') : t('language.options.simplifiedChinese') }}</a>
       <UiSegmentedControl
         :options="languageOptions"
         :model-value="requestedLocale"
@@ -140,6 +143,9 @@ function selectLocale(value: string) {
 .bottom-dock {
   pointer-events: auto;
 }
+.bottom-dock__locale-fallback { color: inherit; }
+:global(html.neoverse-boot-active .bottom-dock__locale-fallback) { display: none; }
+:global(html:not(.neoverse-boot-active) .bottom-dock__language) { display: none; }
 
 @media print {
   .bottom-dock {

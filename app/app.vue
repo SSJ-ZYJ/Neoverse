@@ -3,6 +3,7 @@ import { createGlassRenderer } from '@neoverse-ui/glass-runtime';
 import { attachLayoutSizeMotion, captureLayoutHandoff, prefersReducedMotion } from '@neoverse-ui/motion';
 import { presence, UiScrollbar } from '@neoverse-ui/vue';
 import { NAV_ITEMS } from '#shared/constants';
+import { localizedPath, viewPath } from '#shared/seo';
 import { cssTimeToMilliseconds } from '~/utils/homeIntroTiming';
 import { cancelLayoutHandoff, playLayoutHandoff } from '~/utils/layoutHandoff';
 
@@ -48,7 +49,7 @@ onBeforeUnmount(() => {
 });
 
 const isBooting = ref(true);
-const homeIntroPending = ref(route.path === '/');
+const homeIntroPending = ref(viewPath(route.path) === '/');
 const homeIntroPlaying = ref(false);
 const homeIntroPlayed = ref(false);
 const bottomChromeEntering = ref(false);
@@ -109,6 +110,7 @@ function finishBoot() {
     }, duration);
   }
   isBooting.value = false;
+  document.documentElement.classList.add('neoverse-ready');
 }
 
 function finishBottomChromeEnter(event: AnimationEvent) {
@@ -186,7 +188,7 @@ let pageMotion: 'slide-forward' | 'slide-back' | 'to-home' | 'from-home' = 'slid
 const viewIndex = (path: string) =>
   Math.max(
     0,
-    NAV_ITEMS.findIndex((item) => item.path === path),
+    NAV_ITEMS.findIndex((item) => item.path === viewPath(path)),
   );
 // Nuxt can retain a leaving branch's transition props during a rapid switch.
 // Use one Vue transition name and choose the motion on the actual DOM node.
@@ -220,12 +222,12 @@ const pageTransition = {
   },
 };
 const skeletonView = computed(() => {
-  if (route.path === '/projects') return 'projects';
-  if (route.path === '/focus') return 'focus';
-  if (route.path === '/pulse') return 'pulse';
+  if (viewPath(route.path) === '/projects') return 'projects';
+  if (viewPath(route.path) === '/focus') return 'focus';
+  if (viewPath(route.path) === '/pulse') return 'pulse';
   return 'home';
 });
-const isSectionPath = (path: string) => NAV_ITEMS.some((item) => item.path === path && item.path !== '/');
+const isSectionPath = (path: string) => NAV_ITEMS.some((item) => item.path === viewPath(path) && item.path !== '/');
 
 let scrollLockTimer: number | undefined;
 // Captured before the scroll resets to 0 so the outgoing page can stay glued
@@ -250,7 +252,7 @@ const stageOrbitActive = ref(isSectionPath(route.path));
 // `useRoute()` can still expose the old route while Nuxt is finishing the page
 // transition. Keep the intended destination separately so a fast home-to-page
 // transition cannot be mistaken for a transition that is returning home.
-const stageTargetPath = ref(route.path);
+const stageTargetPath = ref(viewPath(route.path));
 const cityTransitionDirection = ref<'from-home' | 'to-home' | null>(null);
 
 function completeCityTransition(direction: 'from-home' | 'to-home') {
@@ -270,7 +272,7 @@ function completeCityTransition(direction: 'from-home' | 'to-home') {
 // Vue's page patch. Do not start camera/scroll work during lazy loading or guards.
 if (import.meta.client) {
   removeRouteHook = useRouter().afterEach((to, from, failure) => {
-    if (failure || !from.matched.length || to.path === from.path) return;
+    if (failure || !from.matched.length || viewPath(to.path) === viewPath(from.path)) return;
     routeNavigationId += 1;
     cancelLayoutHandoff(activePanel());
     settledEnterNavigationId = 0;
@@ -285,26 +287,26 @@ if (import.meta.client) {
     const animateCamera = !prefersReducedMotion();
     // 主页与三个正式子页共享同一段城市构图：涉及主页时由背景完成
     // 推近/拉远，子页内容只做轻微位移；只有 dock 内的非主页之间才整屏平移。
-    if (to.path === '/') {
+    if (viewPath(to.path) === '/') {
       holdSlidesForHome();
       pageMotion = 'to-home';
       cityTransitionDirection.value = animateCamera && isSectionPath(from.path) ? 'to-home' : null;
-    } else if (from.path === '/') {
+    } else if (viewPath(from.path) === '/') {
       pageMotion = 'from-home';
       cityTransitionDirection.value = animateCamera && isSectionPath(to.path) ? 'from-home' : null;
     } else {
       pageMotion = viewIndex(to.path) >= viewIndex(from.path) ? 'slide-forward' : 'slide-back';
     }
-    stageTargetPath.value = to.path;
+    stageTargetPath.value = viewPath(to.path);
     if (isSectionPath(to.path)) {
       stageOrbitActive.value = true;
-    } else if (to.path !== '/') {
+    } else if (viewPath(to.path) !== '/') {
       cityTransitionDirection.value = null;
     }
     // Captured before the scroll resets to 0 so the outgoing page can stay
     // glued to what the visitor was looking at while it slides away.
     leaveScrollOffset = window.scrollY;
-    lockScrollForTransition(to.path === '/' || from.path === '/' ? 920 : 620);
+    lockScrollForTransition(viewPath(to.path) === '/' || viewPath(from.path) === '/' ? 920 : 620);
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
 }
@@ -318,9 +320,10 @@ onMounted(async () => {
   void Promise.allSettled(STARTUP_LOCALE_CODES.map((code) => loadLocaleMessages(code)));
   const legacyView = window.location.hash.slice(1);
   const legacyTarget = NAV_ITEMS.find((item) => item.id === legacyView && item.path !== '/');
-  if (route.path === '/' && legacyTarget) await navigateTo(legacyTarget.path, { replace: true });
+  if (viewPath(route.path) === '/' && legacyTarget)
+    await navigateTo(localizedPath(legacyTarget.path, locale.value === 'zh-CN' ? 'zh-CN' : 'en'), { replace: true });
   if (bootDisposed) return;
-  if (homeIntroPending.value && route.path === '/') {
+  if (homeIntroPending.value && viewPath(route.path) === '/') {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reducedMotion) {
       homeIntroPlayed.value = true;
@@ -384,17 +387,13 @@ onBeforeUnmount(() => {
     <div
       ref="viewContent" class="app-view-content"
       :class="{ 'app-view-content--booting': isBooting }"
-      :aria-hidden="isBooting"
-      :inert="isBooting"
     >
-      <NuxtPage :transition="pageTransition" />
+      <NuxtPage :page-key="(page) => viewPath(page.path)" :transition="pageTransition" />
     </div>
   </div>
   <div
     class="bottom-chrome"
-    :class="{ 'bottom-chrome--intro-reveal': bottomChromeEntering, 'bottom-chrome--boot-revealed': bootRevealing }"
-    :aria-hidden="isBooting"
-    :inert="isBooting"
+    :class="{ 'bottom-chrome--booting': isBooting, 'bottom-chrome--intro-reveal': bottomChromeEntering, 'bottom-chrome--boot-revealed': bootRevealing }"
     @animationend="finishBottomChromeEnter"
     @animationcancel="finishBottomChromeEnter"
   >
@@ -423,11 +422,11 @@ onBeforeUnmount(() => {
   isolation: isolate;
   pointer-events: none;
 }
-#__nuxt .app-view-content--booting {
+html.neoverse-boot-active #__nuxt .app-view-content--booting {
   display: block;
   visibility: hidden;
 }
-#__nuxt .bottom-chrome[inert] {
+html.neoverse-boot-active #__nuxt .bottom-chrome--booting {
   display: grid;
   visibility: hidden;
   opacity: 0;
@@ -452,11 +451,11 @@ onBeforeUnmount(() => {
 .loading-swap { position: relative; display: grid; min-width: 0; }
 .loading-swap > * { grid-area: 1 / 1; min-width: 0; }
 .loading-swap > .nv-leave-active { position: absolute; inset: 0; overflow: hidden; }
-.app-view-content--booting .home-panel__header,
-.app-view-content--booting .home-avatar,
-.app-view-content--booting .home-panel__copy,
-.app-view-content--booting .home-socials a,
-.app-view-content--booting .home-panel__status {
+html.neoverse-boot-active .app-view-content--booting .home-panel__header,
+html.neoverse-boot-active .app-view-content--booting .home-avatar,
+html.neoverse-boot-active .app-view-content--booting .home-panel__copy,
+html.neoverse-boot-active .app-view-content--booting .home-socials a,
+html.neoverse-boot-active .app-view-content--booting .home-panel__status {
   opacity: 0 !important;
   animation: none !important;
 }
@@ -468,7 +467,7 @@ onBeforeUnmount(() => {
   transform: none;
   will-change: auto;
 }
-.app-view-stage.app-view-stage--intro-pending .home-brand { visibility: hidden; }
+html.neoverse-boot-active .app-view-stage.app-view-stage--intro-pending .home-brand { visibility: hidden; }
 .app-view-stage .route-home-return :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials a),
 .app-view-stage.app-view-stage--intro-played :is(.home-avatar, .home-panel__copy, .home-socials a) {
   animation-name: home-intro-content-enter;

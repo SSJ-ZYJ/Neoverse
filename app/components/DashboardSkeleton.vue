@@ -107,7 +107,7 @@ const emptyPulse = createEmptyPulse();
       </section>
 
       <section v-else-if="view === 'pulse'" class="dashboard-loading__panel dashboard-loading__panel--pulse">
-        <PulseSection :pulse="emptyPulse" :loading="true" />
+        <PulseSection :pulse="emptyPulse" :loading="true" skeleton />
       </section>
     </div>
   </div>

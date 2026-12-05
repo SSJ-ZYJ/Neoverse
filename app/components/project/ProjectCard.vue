@@ -92,7 +92,7 @@ const formatArticleDate = (value: string | null) => {
           <span class="project-card__icon" :class="`project-card__icon--${project.tone}`" aria-hidden="true">
             <component :is="icon" />
           </span>
-          <h3>{{ copy.title }}</h3>
+          <h2>{{ copy.title }}</h2>
           <span class="project-card__category">{{ copy.category }}</span>
         </div>
         <p class="project-card__description">{{ copy.description }}</p>
@@ -350,7 +350,7 @@ const formatArticleDate = (value: string | null) => {
 .project-card__icon { --project-icon-tone: var(--accent-primary); display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--project-icon-tone) 24%, var(--border-subtle)); color: var(--project-icon-tone); background: var(--neoverse-surface-inset-refraction), color-mix(in srgb, var(--project-icon-tone) 8%, var(--neoverse-surface-inset-dense-fill)); box-shadow: inset 0 1px 0 var(--neoverse-surface-inset-highlight), 0 0 0.8rem color-mix(in srgb, var(--project-icon-tone) 10%, transparent); }
 .project-card__icon--mint { --project-icon-tone: var(--accent-secondary); }
 .project-card__icon svg { width: 1.08rem; height: 1.08rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; filter: drop-shadow(0 0 0.3rem color-mix(in srgb, var(--project-icon-tone) 22%, transparent)); }
-.project-card__title-row h3 {
+.project-card__title-row h2 {
   min-width: 0;
   margin: 0;
   color: var(--text-primary);

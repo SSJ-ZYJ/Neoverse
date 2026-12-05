@@ -4,16 +4,11 @@ import { SITE } from '#shared/constants';
 const { t } = useI18n();
 const seoTitle = computed(() => `${t('focus.title')} — ${SITE.name}`);
 
-useSeoMeta({
-  title: seoTitle,
-  description: () => t('focus.description'),
-  ogTitle: seoTitle,
-  ogDescription: () => t('focus.description'),
-  ogUrl: `${SITE.origin}/focus`,
-  ogImage: SITE.avatar,
-  twitterCard: 'summary_large_image',
-  twitterImage: SITE.avatar,
-});
+usePageSeo(
+  '/focus',
+  () => seoTitle.value,
+  () => t('focus.description'),
+);
 </script>
 
 <template>

@@ -1,11 +1,24 @@
 <script setup lang="ts">
 import { createEmptyPulse, SITE } from '#shared/constants';
+import { viewPath } from '#shared/seo';
 
 const { t } = useI18n();
+const { data: snapshot } = await useFetch('/api/github/pulse/snapshot', {
+  key: 'neoverse-pulse-snapshot',
+  default: createEmptyPulse,
+});
 const { data: pulse, status, error, refresh } = useGithubPulse();
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const { isRouteTransitioning } = useRouteTransitionState();
-const pulseData = computed(() => pulse.value ?? createEmptyPulse());
-const pulseRequestPending = computed(() => status.value === 'idle' || status.value === 'pending');
+const pulseData = computed(() =>
+  pulse.value?.source === 'github' ? pulse.value : (snapshot.value ?? createEmptyPulse()),
+);
+const pulseRequestPending = computed(
+  () => mounted.value && pulseData.value.source !== 'github' && (status.value === 'idle' || status.value === 'pending'),
+);
 const pulseContentReady = ref(false);
 const leavingLoading = ref<boolean | undefined>();
 let pulseRevealFrame: number | undefined;
@@ -56,13 +69,15 @@ watch(
 onBeforeUnmount(clearPulseRevealTimers);
 
 const pulseDisplayLoading = computed(
-  () => leavingLoading.value ?? (isRouteTransitioning.value || pulseRequestPending.value || !pulseContentReady.value),
+  () =>
+    leavingLoading.value ??
+    (mounted.value && (isRouteTransitioning.value || pulseRequestPending.value || !pulseContentReady.value)),
 );
 // Freeze the outgoing view before the shell starts the next route transition.
 // The committed router location changes before the shell's afterEach hook.
 const { currentRoute } = useRouter();
 watch(
-  () => currentRoute.value.path,
+  () => viewPath(currentRoute.value.path),
   (path, previous) => {
     if (path === '/pulse') leavingLoading.value = undefined;
     else if (previous === '/pulse') leavingLoading.value = pulseDisplayLoading.value;
@@ -71,16 +86,11 @@ watch(
 );
 const seoTitle = computed(() => `${t('pulse.title')} — ${SITE.name}`);
 
-useSeoMeta({
-  title: seoTitle,
-  description: () => t('pulse.description'),
-  ogTitle: seoTitle,
-  ogDescription: () => t('pulse.description'),
-  ogUrl: `${SITE.origin}/pulse`,
-  ogImage: SITE.avatar,
-  twitterCard: 'summary_large_image',
-  twitterImage: SITE.avatar,
-});
+usePageSeo(
+  '/pulse',
+  () => seoTitle.value,
+  () => t('pulse.description'),
+);
 </script>
 
 <template>

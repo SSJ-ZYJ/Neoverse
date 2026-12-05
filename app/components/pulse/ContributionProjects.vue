@@ -56,7 +56,7 @@ const formatPercentage = (ratio: number) =>
 <template>
   <div class="activity-grid">
     <UiCard as="section" surface="glass-elevated" class="activity-column" aria-labelledby="recent-commits-title">
-      <h3 id="recent-commits-title">{{ t('pulse.projects.commitsTitle') }}</h3>
+      <h2 id="recent-commits-title">{{ t('pulse.projects.commitsTitle') }}</h2>
       <div class="loading-swap">
         <Transition
           name="nv"
@@ -107,7 +107,7 @@ const formatPercentage = (ratio: number) =>
 
     <UiCard as="section" surface="glass-elevated" class="activity-column" aria-labelledby="repository-pulse-title">
       <header class="repository-pulse__header">
-        <h3 id="repository-pulse-title">{{ t('pulse.repositoryPulse.title') }}</h3>
+        <h2 id="repository-pulse-title">{{ t('pulse.repositoryPulse.title') }}</h2>
         <span>{{ t('pulse.repositoryPulse.scope') }}</span>
       </header>
 
@@ -130,7 +130,7 @@ const formatPercentage = (ratio: number) =>
               </div>
             </dl>
             <div class="repository-distribution" aria-hidden="true">
-              <h4>{{ t('pulse.repositoryPulse.mostActive') }}</h4>
+              <h3>{{ t('pulse.repositoryPulse.mostActive') }}</h3>
               <ul>
                 <li v-for="(row, index) in 3" :key="index">
                   <UiSkeleton variant="text" :width="`${[58, 34, 44][index]}%`" />
@@ -158,7 +158,7 @@ const formatPercentage = (ratio: number) =>
             </dl>
 
             <div class="repository-distribution">
-              <h4>{{ t('pulse.repositoryPulse.mostActive') }}</h4>
+              <h3>{{ t('pulse.repositoryPulse.mostActive') }}</h3>
               <ul v-if="repositoryDistribution.length">
                 <li v-for="repository in repositoryDistribution" :key="repository.key">
                   <div class="repository-distribution__label">
@@ -218,7 +218,7 @@ const formatPercentage = (ratio: number) =>
   flex-direction: column;
   padding: clamp(0.85rem, 1.6vw, 1.35rem);
 }
-.activity-column h3 {
+.activity-column h2 {
   margin: 0 0 0.5rem;
   color: var(--text-primary);
   font-size: var(--text-card-title);
@@ -322,7 +322,7 @@ const formatPercentage = (ratio: number) =>
   justify-content: space-between;
   gap: 0.75rem;
 }
-.repository-pulse__header h3 {
+.repository-pulse__header h2 {
   margin-bottom: 0;
 }
 .repository-pulse__header > span {
@@ -367,7 +367,7 @@ const formatPercentage = (ratio: number) =>
   gap: 0.58rem;
   padding-top: 0.76rem;
 }
-.repository-distribution h4 {
+.repository-distribution h3 {
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--text-sm);
@@ -426,7 +426,7 @@ const formatPercentage = (ratio: number) =>
   .activity-column {
     padding: 0.95rem clamp(1rem, 1.6vw, 1.3rem);
   }
-  .activity-column h3 {
+  .activity-column h2 {
     margin-bottom: 0.42rem;
   }
   .activity-row {

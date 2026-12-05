@@ -3,6 +3,11 @@
     "title": "Neoverse — Shenshijun's Space",
     "description": "Software engineering student {'|'} Exploring backend systems and open source {'|'} Learning and developing Neoverse"
   },
+  "sitemap": {
+    "title": "Sitemap",
+    "description": "Canonical URLs and their language alternatives.",
+    "entries": "Indexed URLs"
+  },
   "common": {
     "skipToContent": "Skip to content",
     "loading": "Loading Neoverse",

@@ -6,10 +6,11 @@ import type { GithubPulse } from '#shared/types/github';
 import { cancelLayoutHandoff, playLayoutHandoff } from '~/utils/layoutHandoff';
 import IconLucideCloudOff from '~icons/lucide/cloud-off';
 
-const props = defineProps<{ pulse: GithubPulse; loading: boolean; error?: boolean }>();
+const props = defineProps<{ pulse: GithubPulse; loading: boolean; error?: boolean; skeleton?: boolean }>();
 defineEmits<{ retry: [] }>();
 const appLink = resolveComponent('NuxtLink');
 const { t, locale } = useI18n();
+const localePath = useLocalePath();
 const panel = useTemplateRef<HTMLElement>('panel');
 
 // The request can settle after the app shell has already handed off to Pulse.
@@ -41,9 +42,9 @@ const updatedLabel = computed(() => {
 </script>
 
 <template>
-  <section ref="panel" id="pulse" class="dashboard-panel pulse-panel" aria-labelledby="pulse-title" :aria-busy="loading">
+  <section ref="panel"  :id="skeleton ? undefined : 'pulse'" class="dashboard-panel pulse-panel" :aria-labelledby="skeleton ? undefined : 'pulse-title'" :aria-hidden="skeleton || undefined" :aria-busy="loading">
     <header class="panel-header" data-neoverse-layout-handoff="pulse-heading">
-      <h2 id="pulse-title" class="panel-title">{{ t('pulse.title') }}</h2>
+      <component :is="skeleton ? 'div' : 'h1'" :id="skeleton ? undefined : 'pulse-title'" class="panel-title">{{ t('pulse.title') }}</component>
       <div class="panel-header__side pulse-panel__source">
         <UiBadge
           v-if="!loading || pulse.source === 'github'"
@@ -84,7 +85,7 @@ const updatedLabel = computed(() => {
             </UiAction>
             <UiAction
               :as="appLink"
-              to="/projects"
+              :to="localePath('/projects')"
               variant="secondary"
               size="sm"
             >

@@ -53,6 +53,17 @@ body::-webkit-scrollbar {
 #__nuxt [inert] {
   display: none;
 }
+html:not(.neoverse-boot-active) #__nuxt :is(.home-intro, .dashboard-loading) {
+  display: none !important;
+}
+html:not(.neoverse-boot-active) #__nuxt .home-panel:not(.home-panel--skeleton) :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials a, .home-panel__status) {
+  animation: none !important;
+  opacity: 1;
+  filter: none;
+}
+html.neoverse-boot-active #__nuxt :is(.app-view-content--booting, .bottom-chrome--booting) {
+  visibility: hidden;
+}
 .app-view-background {
   position: fixed;
   z-index: 0;
@@ -247,13 +258,9 @@ export default defineNuxtConfig({
     experimental: {
       httpCacheDuration: 31_536_000,
     },
-    strategy: 'no_prefix',
-    detectBrowserLanguage: {
-      useCookie: true,
-      cookieKey: 'neoverse_locale',
-      redirectOn: 'all',
-      fallbackLocale: 'en',
-    },
+    strategy: 'prefix_except_default',
+    // A URL always serves its own language, independent of cookies or request headers.
+    detectBrowserLanguage: false,
   },
   vite: {
     optimizeDeps: {
@@ -301,6 +308,8 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
+    // Renderers may fetch JSON, but API responses are not search result pages.
+    '/api/**': { headers: { 'x-robots-tag': 'noindex' } },
     '/images/**': {
       headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=2592000' },
     },
@@ -324,6 +333,15 @@ export default defineNuxtConfig({
         { rel: 'preload', href: '/images/other-city.webp', as: 'image', type: 'image/webp', fetchpriority: 'high' },
       ],
       style: [{ id: 'neoverse-critical-shell', textContent: criticalShellStyles }],
+      // Progressive enhancement: no script or failed hydration leaves SSR content visible.
+      script: [
+        {
+          id: 'neoverse-boot',
+          textContent:
+            "document.documentElement.classList.add('neoverse-boot-active');setTimeout(function(){if(!document.documentElement.classList.contains('neoverse-ready'))document.documentElement.classList.remove('neoverse-boot-active')},8000);",
+          tagPriority: 'critical',
+        },
+      ],
     },
   },
 });

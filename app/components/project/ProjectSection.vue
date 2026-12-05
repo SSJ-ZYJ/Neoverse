@@ -49,10 +49,10 @@ function showDemoTooltip(event: MouseEvent) {
     :aria-hidden="skeleton || undefined"
   >
     <header class="panel-header" data-neoverse-layout-handoff="projects-heading">
-      <h2 :id="skeleton ? undefined : 'projects-title'" class="panel-title">
+      <component :is="skeleton ? 'div' : 'h1'" :id="skeleton ? undefined : 'projects-title'" class="panel-title">
         <UiSkeleton v-if="skeleton" variant="rect" class="project-panel__title-skeleton" />
         <template v-else>{{ t('projects.title') }}</template>
-      </h2>
+      </component>
       <p class="panel-description">
         <template v-if="skeleton">
           <UiSkeleton variant="rect" class="project-panel__description-skeleton" />
@@ -114,7 +114,7 @@ function showDemoTooltip(event: MouseEvent) {
                 <UiBadge class="project-panel__practice-status-badge" variant="neutral" size="sm">{{ t(`projects.practiceStatus.${project.status}`) }}</UiBadge>
               </span>
             </div>
-            <h4>{{ t(`projects.practice.${project.id}.title`) }}</h4>
+            <h2>{{ t(`projects.practice.${project.id}.title`) }}</h2>
             <p>{{ t(`projects.practice.${project.id}.description`) }}</p>
             <div v-if="project.href || project.demoUnavailable || project.repoHref" class="project-panel__practice-footer">
               <div class="project-panel__practice-links">
@@ -216,7 +216,7 @@ function showDemoTooltip(event: MouseEvent) {
 }
 .project-panel__practice-repo-icon { fill: currentColor; stroke: none; }
 .project-panel__practice-repo-skeleton { width: 2rem; height: 2rem; flex: 0 0 auto; border-radius: var(--radius-control); }
-.project-panel__practice-card h4 { margin: 0; color: var(--text-primary); font-size: var(--text-card-title); font-weight: var(--weight-bold); }
+.project-panel__practice-card h2 { margin: 0; color: var(--text-primary); font-size: var(--text-card-title); font-weight: var(--weight-bold); }
 .project-panel__practice-card p { flex: 1; margin: 0; color: var(--text-secondary); font-size: var(--text-base); line-height: 1.55; }
 .project-panel__practice-link {
   position: relative;
@@ -283,7 +283,7 @@ function showDemoTooltip(event: MouseEvent) {
     gap: 0.45rem;
     padding: 0.9rem clamp(0.95rem, 1.4vw, 1.2rem);
   }
-  .project-panel__practice-card h4 {
+  .project-panel__practice-card h2 {
     font-size: var(--text-card-title-sm);
     line-height: 1.25;
   }

@@ -7,13 +7,6 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   const localeResponses: { locale: string; finishedAt: number }[] = [];
-  const localeRequests: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.pathname.startsWith('/_i18n/') && url.pathname.endsWith('/messages.json')) {
-      localeRequests.push(url.pathname);
-    }
-  });
   page.on('requestfinished', (request) => {
     const url = new URL(request.url());
     if (url.pathname.startsWith('/_i18n/') && url.pathname.endsWith('/messages.json')) {
@@ -38,24 +31,33 @@ try {
     'Simplified Chinese messages must preload before the opening intro finishes.',
   );
 
-  const requestsBeforeSwitch = localeRequests.length;
+  const transferredLocaleResources = () =>
+    page.evaluate(
+      () =>
+        performance
+          .getEntriesByType('resource')
+          .filter((entry): entry is PerformanceResourceTiming => entry instanceof PerformanceResourceTiming)
+          .filter((entry) => new URL(entry.name).pathname.startsWith('/_i18n/') && entry.transferSize > 0).length,
+    );
+  const requestsBeforeSwitch = await transferredLocaleResources();
   await page.getByRole('radio', { name: 'Select 简体中文' }).click();
   await page.locator('#home').getByText('去探索 · 去梦想 · 去发现', { exact: true }).waitFor();
   await page.waitForFunction(() => document.documentElement.lang === 'zh-CN');
+  await page.waitForURL((url) => /^\/zh-CN\/?$/.test(url.pathname));
   assert.equal(
-    (await page.context().cookies(base)).find((cookie) => cookie.name === 'neoverse_locale')?.value,
-    'zh-CN',
+    await transferredLocaleResources(),
+    requestsBeforeSwitch,
+    'Switching to Chinese must not transfer locale messages over the network.',
   );
-  assert.equal(localeRequests.length, requestsBeforeSwitch, 'Switching to Chinese must not request locale messages.');
 
   await page.getByRole('radio', { name: '选择English' }).click();
   await page.locator('#home').getByText('Explore. Dream. Discover.', { exact: true }).waitFor();
   await page.waitForFunction(() => document.documentElement.lang === 'en');
-  assert.equal((await page.context().cookies(base)).find((cookie) => cookie.name === 'neoverse_locale')?.value, 'en');
+  await page.waitForURL((url) => url.pathname === '/');
   assert.equal(
-    localeRequests.length,
+    await transferredLocaleResources(),
     requestsBeforeSwitch,
-    'Switching back to English must not request locale messages.',
+    'Switching back to English must not transfer locale messages over the network.',
   );
 
   console.log('Both language switches use messages preloaded during the opening intro.');

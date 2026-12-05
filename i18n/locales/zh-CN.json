@@ -3,6 +3,11 @@
     "title": "Neoverse — Shenshijun 的个人空间",
     "description": "软件工程在读 {'|'} 后端探索与开源实践 {'|'} 开发 Neoverse 项目和技术学习"
   },
+  "sitemap": {
+    "title": "网站地图",
+    "description": "规范 URL 及对应的语言版本。",
+    "entries": "可索引网址"
+  },
   "common": {
     "skipToContent": "跳至主要内容",
     "loading": "正在加载 Neoverse",

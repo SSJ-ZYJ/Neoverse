@@ -9,6 +9,8 @@
     "build": "nuxt build",
     "preview": "nuxt preview",
     "generate": "nuxt generate",
+    "test:seo": "bun scripts/check-seo.ts",
+    "test:seo:production": "bun run build && bun scripts/check-seo-production.ts",
     "test:fouc": "bun scripts/check-critical-shell.ts",
     "test:dev": "bun scripts/check-dev-server.ts",
     "test:i18n-preload": "bun scripts/check-i18n-preload.ts",

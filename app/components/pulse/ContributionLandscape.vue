@@ -442,7 +442,7 @@ onBeforeUnmount(() => {
   <UiCard surface="glass-elevated" class="contribution-card">
     <div class="contribution-card__header">
       <div class="contribution-card__header-main">
-        <h3>{{ t('pulse.landscape.title') }}</h3>
+        <h2>{{ t('pulse.landscape.title') }}</h2>
         <span v-if="loading && contributions.scope === 'unavailable'" aria-hidden="true">
           <UiSkeleton variant="text" width="var(--neoverse-space-24)" />
         </span>
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
 .contribution-card { position: relative; container: contribution-card / inline-size; contain: paint; transform: translateZ(0); padding: clamp(0.85rem, 1.6vw, 1.35rem); }
 .contribution-card__header { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.6rem 1.2rem; flex-wrap: wrap; }
 .contribution-card__header-main { min-width: 0; }
-.contribution-card__header h3 { margin: 0; color: var(--text-primary); font-size: var(--text-card-title); font-weight: var(--weight-bold); letter-spacing: -0.04em; }
+.contribution-card__header h2 { margin: 0; color: var(--text-primary); font-size: var(--text-card-title); font-weight: var(--weight-bold); letter-spacing: -0.04em; }
 .contribution-card__header-main > span { display: block; margin-top: 0.22rem; color: var(--text-muted); font-size: var(--text-sm); }
 .contribution-card__legend { display: flex; align-items: center; gap: 0.28rem; color: var(--text-muted); font-size: var(--text-xs); white-space: nowrap; }
 .contribution-card__legend--chart { justify-content: flex-end; margin-top: 0.5rem; }

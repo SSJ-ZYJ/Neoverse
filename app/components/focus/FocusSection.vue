@@ -215,7 +215,7 @@ function stepDomain(delta: number, source: InteractionSource) {
 <template>
   <section id="focus" class="dashboard-panel focus-panel" aria-labelledby="focus-title">
     <header class="panel-header" data-neoverse-layout-handoff="focus-heading">
-      <h2 id="focus-title" class="panel-title">{{ t('focus.title') }}</h2>
+      <h1 id="focus-title" class="panel-title">{{ t('focus.title') }}</h1>
       <p class="panel-description">{{ t('focus.description') }}</p>
     </header>
 

@@ -1,6 +1,7 @@
 import { createEmptyPulse } from '#shared/constants';
 import type { ContributionDay, GithubPulse, RecentCommit, RepositoryActivity } from '#shared/types/github';
 import { loadPublicRepositoryPulse, type PublicCommitSearchResponse } from '../../utils/github-repository-pulse';
+import { storePulseSnapshot } from '../../utils/pulse-snapshot';
 
 const GITHUB_USER = 'SSJ-ZYJ';
 const GITHUB_API = 'https://api.github.com';
@@ -630,13 +631,15 @@ export default defineCachedEventHandler(
       const contributions = calendar ?? buildRecentLandscape(events);
       const recentCommits = mergeRecentCommits([...searchedCommits, ...branchCommits]);
       if (contributions.scope !== 'unavailable' || recentCommits.length || repositories) {
-        return {
+        const pulse: GithubPulse = {
           contributions,
           recentCommits,
           repositoryPulse: repositories ?? createEmptyPulse().repositoryPulse,
           source: 'github',
           updatedAt: new Date().toISOString(),
         };
+        await storePulseSnapshot(pulse, Boolean(token));
+        return pulse;
       }
       logPulseDiagnostic('warn', 'pulse_unavailable', {
         tokenPresent: Boolean(token),
