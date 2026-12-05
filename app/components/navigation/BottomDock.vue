@@ -2,6 +2,7 @@
 import { animateAppearanceChange } from '@neoverse-ui/motion';
 import { UiDock, UiNavigationItem, UiSegmentedControl } from '@neoverse-ui/vue';
 import type { Component } from 'vue';
+import type { ViewId } from '#shared/constants';
 import { NAV_ITEMS } from '#shared/constants';
 import IconLucideActivity from '~icons/lucide/activity';
 import IconLucideFolderOpen from '~icons/lucide/folder-open';
@@ -17,9 +18,27 @@ const NAV_ICONS: Record<string, Component> = {
 
 defineOptions({ inheritAttrs: false });
 
+const navItems = NAV_ITEMS;
 const attrs = useAttrs();
 const appLink = resolveComponent('NuxtLink');
+const router = useRouter();
 const { activeView } = useViewNavigation();
+const pendingView = shallowRef<ViewId>();
+const selectedView = computed(() => pendingView.value ?? activeView.value);
+let dockNavigationId = 0;
+
+async function navigateFromDock(event: MouseEvent, item: (typeof navItems)[number]) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+    return;
+  event.preventDefault();
+  const navigation = ++dockNavigationId;
+  pendingView.value = item.id;
+  // Keep NuxtLink's native link behavior and prefetch. Only ordinary in-app clicks
+  // need a tracked push so a canceled request cannot clear a newer selection.
+  await router.push(item.path).catch(() => undefined);
+  if (navigation === dockNavigationId) pendingView.value = undefined;
+}
+
 const { t, locale, setLocaleCookie, locales } = useI18n();
 const compactNavigation = ref(false);
 let compactNavigationQuery: MediaQueryList | undefined;
@@ -86,16 +105,17 @@ function selectLocale(value: string) {
     :aria-label="t('nav.aria')"
   >
     <UiNavigationItem
-      v-for="item in NAV_ITEMS"
+      v-for="item in navItems"
       :key="item.id"
       :as="appLink"
       :to="item.path"
       :label="t(`nav.${item.id}`)"
       :compact="compactNavigation"
-      :active="activeView === item.id"
+      :active="selectedView === item.id"
       draggable="false"
       :aria-label="t('nav.goTo', { label: t(`nav.${item.id}`) })"
-      :aria-current="activeView === item.id ? 'page' : undefined"
+      :aria-current="activeView === item.id ? 'page' : 'false'"
+      @click.capture="navigateFromDock($event, item)"
     >
       <template #icon>
         <component :is="NAV_ICONS[item.id]" aria-hidden="true" />

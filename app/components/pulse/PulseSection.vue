@@ -1,13 +1,31 @@
 <script setup lang="ts">
-import { UiAction, UiBadge, UiButton, UiEmptyState } from '@neoverse-ui/vue';
+import { captureLayoutHandoff, prefersReducedMotion } from '@neoverse-ui/motion';
+import { UiAction, UiBadge, UiEmptyState } from '@neoverse-ui/vue';
 import { SITE } from '#shared/constants';
 import type { GithubPulse } from '#shared/types/github';
+import { cancelLayoutHandoff, playLayoutHandoff } from '~/utils/layoutHandoff';
 import IconLucideCloudOff from '~icons/lucide/cloud-off';
 
 const props = defineProps<{ pulse: GithubPulse; loading: boolean; error?: boolean }>();
 defineEmits<{ retry: [] }>();
 const appLink = resolveComponent('NuxtLink');
 const { t, locale } = useI18n();
+const panel = useTemplateRef<HTMLElement>('panel');
+
+// The request can settle after the app shell has already handed off to Pulse.
+// Reconcile this swap once instead of retargeting on every descendant mutation.
+watch(
+  () => props.loading,
+  async (loading) => {
+    const root = panel.value;
+    if (!root || root.closest('[inert]') || document.hidden || prefersReducedMotion()) return;
+
+    const previous = captureLayoutHandoff(root);
+    await nextTick();
+    if (panel.value === root && props.loading === loading) playLayoutHandoff(root, previous);
+  },
+);
+onBeforeUnmount(() => cancelLayoutHandoff(panel.value));
 
 const updatedLabel = computed(() => {
   if (!props.pulse.updatedAt) return t('pulse.notUpdated');
@@ -23,8 +41,8 @@ const updatedLabel = computed(() => {
 </script>
 
 <template>
-  <section id="pulse" class="dashboard-panel pulse-panel" aria-labelledby="pulse-title" :aria-busy="loading">
-    <header class="panel-header">
+  <section ref="panel" id="pulse" class="dashboard-panel pulse-panel" aria-labelledby="pulse-title" :aria-busy="loading">
+    <header class="panel-header" data-neoverse-layout-handoff="pulse-heading">
       <h2 id="pulse-title" class="panel-title">{{ t('pulse.title') }}</h2>
       <div class="panel-header__side pulse-panel__source">
         <UiBadge
@@ -39,7 +57,11 @@ const updatedLabel = computed(() => {
       <p class="panel-description">{{ t('pulse.description') }}</p>
     </header>
 
-    <div class="pulse-panel__state loading-swap">
+    <div
+      class="pulse-panel__state loading-swap"
+      data-neoverse-layout-handoff="pulse-state"
+      data-neoverse-layout-handoff-resize
+    >
       <Transition
         name="pulse-state"
         @before-leave="($event as HTMLElement).inert = true"
@@ -50,21 +72,16 @@ const updatedLabel = computed(() => {
           class="pulse-panel__empty"
           variant="default"
           :title="t(error ? 'pulse.errorTitle' : 'pulse.unavailableTitle')"
-          :description="t(error ? 'pulse.error' : 'pulse.unavailable')"
+          :description="t('pulse.retryHint')"
           role="status"
         >
           <template #icon>
             <IconLucideCloudOff aria-hidden="true" />
           </template>
           <template #action>
-            <UiButton
-              variant="primary"
-              size="sm"
-              :loading="loading"
-              @click="$emit('retry')"
-            >
+            <UiAction as="button" type="button" variant="primary" size="sm" @click="$emit('retry')">
               {{ t('pulse.retry') }}
-            </UiButton>
+            </UiAction>
             <UiAction
               :as="appLink"
               to="/projects"

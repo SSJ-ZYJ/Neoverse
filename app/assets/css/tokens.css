@@ -46,17 +46,14 @@
   --motion-loading-exit: var(--neoverse-motion-state-duration);
   --motion-route-slide: var(--neoverse-motion-page-duration);
   --motion-home-entry: 900ms;
-  --motion-city-content: 260ms;
   --motion-city-content-delay: 320ms;
   --motion-card-entry-duration: var(--neoverse-motion-page-duration);
   --motion-city-handoff: calc(var(--motion-city-content-delay) + var(--motion-card-entry-duration));
   /* The city camera uses the same 760ms timeline as CITY_WINDOW_HANDOFF_DURATION.
      Keep it independent of the shared control motion scale. */
   --motion-city-return: 760ms;
-  --motion-city-return-content-delay: calc(var(--motion-city-return) - var(--motion-city-content));
   --motion-city-home-match-delay: 360ms;
   --motion-city-home-match-duration: calc(var(--motion-city-return) - var(--motion-city-home-match-delay));
-  --motion-home-return-content: 480ms;
   /* Home entry and refresh: draw, fill, dock, then reveal the content. */
   --motion-intro-draw: 680ms;
   --motion-intro-stagger: 180ms;
@@ -71,10 +68,9 @@
   --motion-intro-content-blur: var(--neoverse-motion-bloom-blur);
   --motion-intro-chrome: 320ms;
   --motion-intro-caption-delay: 180ms;
-  --motion-intro-caption: 180ms;
   --intro-wordmark-width: clamp(17rem, 34vw, 34rem);
   --intro-wordmark-width-narrow: 68vw;
-  --intro-wordmark-stroke: 3;
+  --intro-wordmark-stroke: 1px;
   --intro-wordmark-color: var(--neoverse-color-text-primary);
   --intro-caption-gap: clamp(2rem, 4vh, 2.75rem);
   --intro-caption-font: "Oxanium", var(--font-display);
@@ -86,7 +82,6 @@
   --intro-caption-rule-gap: clamp(0.75rem, 1.8vw, 1.25rem);
   --intro-caption-rule-color: color-mix(in srgb, var(--neoverse-color-white) 48%, transparent);
   --intro-caption-rule-end-color: color-mix(in srgb, var(--neoverse-color-white) 72%, transparent);
-  --intro-caption-blur: 4px;
   --intro-scrim-opacity: 0.84;
   --motion-card-entry-blur: var(--neoverse-motion-bloom-blur);
   --motion-card-entry-distance: var(--neoverse-motion-distance-mid);

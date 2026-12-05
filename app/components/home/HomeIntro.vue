@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { presence } from '@neoverse-ui/vue';
 import { cssTimeToMilliseconds } from '~/utils/homeIntroTiming';
 
 const props = defineProps<{ playing: boolean }>();
@@ -227,7 +228,7 @@ onBeforeUnmount(() => {
   <div
     ref="overlay"
     class="home-intro"
-    :class="{ 'home-intro--revealing': revealing, 'home-intro--caption-visible': captionVisible && !docking }"
+    :class="{ 'home-intro--revealing': revealing }"
   >
     <div class="home-intro__scrim" aria-hidden="true" />
     <span class="home-intro__status" role="status" aria-live="polite">{{ t('common.loading') }}</span>
@@ -235,7 +236,11 @@ onBeforeUnmount(() => {
       <div ref="logo" class="home-intro__logo" aria-hidden="true">
         <NeoverseWordmark />
       </div>
-      <p class="home-intro__caption"><span>{{ t('home.introSubtitle') }}</span></p>
+      <Transition name="nv">
+        <p v-if="captionVisible && !docking" v-bind="presence('rise')" class="home-intro__caption">
+          <span>{{ t('home.introSubtitle') }}</span>
+        </p>
+      </Transition>
     </div>
   </div>
 </template>
@@ -267,6 +272,7 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -50%);
 }
 .home-intro__logo {
+  container-type: inline-size;
   color: var(--intro-wordmark-color);
   transform-origin: center;
 }
@@ -290,10 +296,6 @@ onBeforeUnmount(() => {
   text-align: center;
   white-space: nowrap;
   transform: translateX(-50%);
-  opacity: 0;
-  filter: blur(var(--intro-caption-blur));
-  transition: opacity var(--motion-intro-caption) var(--motion-ease-standard),
-    filter var(--motion-intro-caption) var(--motion-ease-standard);
 }
 .home-intro__caption::before,
 .home-intro__caption::after {
@@ -305,11 +307,11 @@ onBeforeUnmount(() => {
   content: '';
 }
 .home-intro__caption::after { transform: scaleX(-1); }
-.home-intro--caption-visible .home-intro__caption { opacity: 1; filter: blur(0); }
 .home-intro__logo :deep(path) {
   fill-opacity: 0;
   stroke: currentColor;
-  stroke-width: var(--intro-wordmark-stroke);
+  /* Undo the 2050-unit viewBox scale without changing the normalized dashes. */
+  stroke-width: calc(var(--intro-wordmark-stroke) * tan(atan2(2050px, 100cqw)));
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;
@@ -325,6 +327,5 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .home-intro { display: none; }
   .home-intro__scrim { transition: none; }
-  .home-intro__caption { transition: none; filter: none; }
 }
 </style>

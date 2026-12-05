@@ -160,13 +160,11 @@
    shared stage zoomed into that window, then pull the camera back to reveal the
    room. Only the fixed backdrop moves; route content keeps its own opacity
    choreography and never shrinks into the frame. */
-.app-view-stage--orbit.app-view-stage--city-from-home .city-backdrop__camera {
+.city-backdrop--active[data-city-direction="from-home"] .city-backdrop__camera {
   animation: section-city-pull-back var(--motion-city-handoff) var(--motion-ease-emphasized) both;
 }
 
-.app-view-stage--orbit.app-view-stage--city-to-home .city-backdrop__camera {
-  /* Keep the spatial push-in while the persistent Home Canvas is revealed
-     underneath the fading child camera. */
+.city-backdrop--active[data-city-direction="to-home"] .city-backdrop__camera {
   animation:
     section-city-push-in var(--motion-city-return) var(--motion-ease-emphasized) both,
     section-city-room-out var(--motion-city-home-match-duration) var(--motion-ease-emphasized)
@@ -178,70 +176,16 @@
   will-change: opacity;
 }
 
-.app-view-stage--city-to-home .city-backdrop__overlay {
+.city-backdrop--active[data-city-direction="from-home"] .city-backdrop__overlay {
+  animation: section-city-darken var(--motion-city-handoff) linear both;
+}
+.city-backdrop--active[data-city-direction="to-home"] .city-backdrop__overlay {
   animation: section-city-brighten var(--motion-city-return) linear both;
 }
 
 .app-view-stage > :where(:not(.city-backdrop, .app-view-background)) {
   position: relative;
   z-index: 2;
-}
-
-/* Returning Home needs its own reveal: replaying the first-visit keyframes
-   would translate the content upward, while disabling animation entirely makes
-   everything pop in at once. Fade and deblur the settled elements instead. */
-.app-view-stage.app-view-stage--home-restored {
-  --home-return-stagger: 0ms;
-}
-
-.app-view-stage.app-view-stage--home-restored
-  :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials a, .home-panel__status) {
-  animation: home-route-content-enter var(--motion-home-return-content) linear
-    calc(var(--motion-city-return-content-delay) + var(--home-return-stagger, 0ms)) both;
-  transform: none;
-  will-change: auto;
-}
-
-.app-view-stage.app-view-stage--home-restored .home-panel__shade {
-  animation: home-route-shade-enter var(--motion-city-return) linear
-    calc(var(--motion-city-return-content-delay) - var(--motion-city-content)) both;
-  will-change: opacity;
-}
-
-.app-view-stage.app-view-stage--home-restored .home-avatar {
-  --home-return-stagger: 60ms;
-}
-
-.app-view-stage.app-view-stage--home-restored .home-panel__copy {
-  --home-return-stagger: 110ms;
-}
-
-.app-view-stage.app-view-stage--home-restored .home-socials a {
-  --home-return-stagger: 170ms;
-}
-
-.app-view-stage.app-view-stage--home-restored .home-panel__status {
-  --home-return-stagger: 240ms;
-}
-
-@keyframes home-route-content-enter {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-
-@keyframes home-route-shade-enter {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 .site-main {
@@ -278,16 +222,21 @@
 
 @keyframes section-city-pull-back {
   from {
-    transform: translate3d(var(--city-window-shift-x), var(--city-window-shift-y), 0) scale(var(--city-window-scale));
+    transform: var(
+      --city-handoff-transform,
+      translate3d(var(--city-window-shift-x), var(--city-window-shift-y), 0) scale(var(--city-window-scale))
+    );
+    opacity: var(--city-handoff-camera-opacity, 1);
   }
   to {
     transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
   }
 }
 
 @keyframes section-city-push-in {
   from {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: var(--city-handoff-transform, translate3d(0, 0, 0) scale(1));
   }
   to {
     transform: translate3d(var(--city-window-shift-x), var(--city-window-shift-y), 0) scale(var(--city-window-scale));
@@ -296,16 +245,25 @@
 
 @keyframes section-city-room-out {
   from {
-    opacity: 1;
+    opacity: var(--city-handoff-camera-opacity, 1);
   }
   to {
     opacity: 0;
   }
 }
 
+@keyframes section-city-darken {
+  from {
+    opacity: var(--city-handoff-overlay-opacity, 1);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes section-city-brighten {
   from {
-    opacity: 1;
+    opacity: var(--city-handoff-overlay-opacity, 1);
   }
   to {
     opacity: 0;
@@ -406,22 +364,8 @@
     animation: none;
     transform: scale(var(--city-motion-initial-scale));
   }
-  .app-view-stage--city-from-home .city-backdrop__camera,
-  .app-view-stage--city-to-home .city-backdrop__camera,
-  .app-view-stage--city-to-home .city-backdrop__overlay {
+  .city-backdrop[data-city-direction] :is(.city-backdrop__camera, .city-backdrop__overlay) {
     animation: none;
-  }
-  .app-view-stage.app-view-stage--home-restored
-    :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials a, .home-panel__status) {
-    opacity: 1;
-    animation: none;
-    filter: none;
-    transform: none;
-  }
-  .app-view-stage.app-view-stage--home-restored .home-panel__shade {
-    opacity: 1;
-    animation: none;
-    will-change: auto;
   }
 }
 

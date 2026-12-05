@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { onBeforeRouteLeave } from 'vue-router';
 import { createEmptyPulse, SITE } from '#shared/constants';
 
 const { t } = useI18n();
@@ -8,7 +7,7 @@ const { isRouteTransitioning } = useRouteTransitionState();
 const pulseData = computed(() => pulse.value ?? createEmptyPulse());
 const pulseRequestPending = computed(() => status.value === 'idle' || status.value === 'pending');
 const pulseContentReady = ref(false);
-const pulseLoadingOnHomeExit = ref<boolean | undefined>();
+const leavingLoading = ref<boolean | undefined>();
 let pulseRevealFrame: number | undefined;
 let pulseRevealTimer: number | undefined;
 
@@ -57,14 +56,19 @@ watch(
 onBeforeUnmount(clearPulseRevealTimers);
 
 const pulseDisplayLoading = computed(
-  () =>
-    pulseLoadingOnHomeExit.value ??
-    (isRouteTransitioning.value || pulseRequestPending.value || !pulseContentReady.value),
+  () => leavingLoading.value ?? (isRouteTransitioning.value || pulseRequestPending.value || !pulseContentReady.value),
 );
-// Keep the visible Pulse state stable while the outgoing page fades home.
-onBeforeRouteLeave((to) => {
-  if (to.path === '/') pulseLoadingOnHomeExit.value = pulseDisplayLoading.value;
-});
+// Freeze the outgoing view before the shell starts the next route transition.
+// The committed router location changes before the shell's afterEach hook.
+const { currentRoute } = useRouter();
+watch(
+  () => currentRoute.value.path,
+  (path, previous) => {
+    if (path === '/pulse') leavingLoading.value = undefined;
+    else if (previous === '/pulse') leavingLoading.value = pulseDisplayLoading.value;
+  },
+  { flush: 'sync' },
+);
 const seoTitle = computed(() => `${t('pulse.title')} — ${SITE.name}`);
 
 useSeoMeta({

@@ -165,7 +165,7 @@ body::-webkit-scrollbar {
   transform: translate(-50%, -50%);
 }
 .home-intro__logo { color: #f7fbff; }
-.home-intro__caption { position: absolute; width: 100%; margin: 0; opacity: 0; }
+.home-intro__caption { position: absolute; margin: 0; }
 .home-intro .neoverse-wordmark { display: block; aspect-ratio: 2050 / 270; }
 .home-intro .neoverse-wordmark svg { display: block; width: 100%; height: 100%; }
 .home-intro__logo path { fill-opacity: 0; }

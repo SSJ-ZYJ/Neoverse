@@ -49,7 +49,7 @@ The projects heading, featured cards, and practice section share the `--focus-co
 
 Pulse's contribution chart keeps a fixed scroll extent while its inner content rebounds at the edges, so overscrolling cannot push the latest column out of view. Progressive drag resistance and a velocity-matched, critically damped return avoid hard stops and oscillation. Chromium uses the shared rounded scrollbar styling; all three statistic placeholders share the same title shape and responsive height.
 
-The XCA Portal practice card links to its [open-source repository](https://github.com/XAUFE-CA/XCA-Portal/).
+The Neoverse UI practice card links to its [Design Lab](https://design.shenshijun.space); the XCA Portal card links to its [open-source repository](https://github.com/XAUFE-CA/XCA-Portal/).
 
 ## Stack
 
@@ -58,7 +58,7 @@ The XCA Portal practice card links to its [open-source repository](https://githu
 | Framework | [Nuxt](https://nuxt.com), Vue, and Nitro |
 | Language | TypeScript with strict type checking |
 | Styling | [Tailwind CSS](https://tailwindcss.com) via `@tailwindcss/vite` |
-| Design system | [Neoverse UI 0.4](https://github.com/SSJ-ZYJ/Neoverse-UI) (published on npm) — shared tokens, Tailwind, Aurora Glass Material and Motion systems, Vue/React adapters, and Glass runtime. See its [README for package details and the Design Lab](https://github.com/SSJ-ZYJ/Neoverse-UI#readme). |
+| Design system | [Neoverse UI 0.5](https://github.com/SSJ-ZYJ/Neoverse-UI) — an npm-published component library for Vue and React, built around Aurora Glass surfaces with shared tokens, Tailwind utilities, Motion, overlays, and an optional Glass renderer. Explore the [Design Lab](https://design.shenshijun.space) or read the [package README](https://github.com/SSJ-ZYJ/Neoverse-UI#readme). |
 | Fonts | Inter Variable via `@fontsource-variable/inter` |
 | Icons | Iconify via `unplugin-icons` (Lucide and Simple Icons) |
 | Localization | [`@nuxtjs/i18n`](https://i18n.nuxtjs.org) — English and Simplified Chinese |
@@ -67,15 +67,13 @@ The XCA Portal practice card links to its [open-source repository](https://githu
 ## Development
 
 Install [Bun](https://bun.sh), then run:
-The five `@neoverse-ui/*` packages are consumed as published npm releases. Upgrade all five together to the latest versions on the [Neoverse-UI repository](https://github.com/SSJ-ZYJ/Neoverse-UI), then run `bun install`.
-
 
 ```bash
 bun install
 bun run dev
 ```
 
-Visit `http://localhost:3000` in your browser.
+Visit `http://localhost:3006` in your browser.
 
 ### Optional environment
 

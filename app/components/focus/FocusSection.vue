@@ -214,7 +214,7 @@ function stepDomain(delta: number, source: InteractionSource) {
 
 <template>
   <section id="focus" class="dashboard-panel focus-panel" aria-labelledby="focus-title">
-    <header class="panel-header">
+    <header class="panel-header" data-neoverse-layout-handoff="focus-heading">
       <h2 id="focus-title" class="panel-title">{{ t('focus.title') }}</h2>
       <p class="panel-description">{{ t('focus.description') }}</p>
     </header>
@@ -226,6 +226,8 @@ function stepDomain(delta: number, source: InteractionSource) {
         surface="glass-elevated"
         class="focus-orbit"
         :class="`focus-orbit--${activeDomain?.tone ?? 'mint'}`"
+        data-neoverse-layout-handoff="focus-orbit"
+        data-neoverse-layout-handoff-resize
       >
         <div class="focus-card__bar">
           <span class="focus-card__title">
@@ -458,7 +460,12 @@ function stepDomain(delta: number, source: InteractionSource) {
       </UiCard>
 
       <!-- 右侧方向检视器：3 张可交互方向卡片 -->
-      <UiCard surface="glass-elevated" class="focus-inspector">
+      <UiCard
+        surface="glass-elevated"
+        class="focus-inspector"
+        data-neoverse-layout-handoff="focus-inspector"
+        data-neoverse-layout-handoff-resize
+      >
         <div class="focus-card__bar">
           <span class="focus-card__title">
             <IconLucideCrosshair class="focus-card__bar-icon" aria-hidden="true" />
@@ -523,6 +530,8 @@ function stepDomain(delta: number, source: InteractionSource) {
       surface="glass-elevated"
       class="focus-interests"
       :aria-label="String(t('focus.exploring.label'))"
+      data-neoverse-layout-handoff="focus-interests"
+      data-neoverse-layout-handoff-resize
     >
       <div class="focus-interests__main">
         <div class="focus-interests__head">

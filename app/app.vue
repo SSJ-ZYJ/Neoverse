@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { createGlassRenderer } from '@neoverse-ui/glass-runtime';
-import { attachLayoutSizeMotion } from '@neoverse-ui/motion';
+import { attachLayoutSizeMotion, captureLayoutHandoff, prefersReducedMotion } from '@neoverse-ui/motion';
 import { presence, UiScrollbar } from '@neoverse-ui/vue';
 import { NAV_ITEMS } from '#shared/constants';
 import { cssTimeToMilliseconds } from '~/utils/homeIntroTiming';
+import { cancelLayoutHandoff, playLayoutHandoff } from '~/utils/layoutHandoff';
 
 const STARTUP_LOCALE_CODES = ['en', 'zh-CN'] as const;
 const { t, locale, loadLocaleMessages } = useI18n();
@@ -69,7 +70,24 @@ function clearBootSchedule() {
   bootRevealCleanupTimer = undefined;
 }
 
+function activePanel() {
+  return viewContent.value?.querySelector<HTMLElement>('.dashboard-panel');
+}
+
+async function animateBootLayout(outgoing: Element) {
+  // The persistent size observer cannot follow landmarks across DOM replacement.
+  const previous = captureLayoutHandoff(outgoing);
+  if (previous.size === 0) return;
+  const navigation = routeNavigationId;
+  await nextTick();
+  const incoming = activePanel();
+  if (!incoming || bootDisposed || navigation !== routeNavigationId) return;
+
+  playLayoutHandoff(incoming, previous);
+}
+
 function retireLoadingLayer(el: Element) {
+  if (bootRevealing.value && !document.hidden && !prefersReducedMotion()) void animateBootLayout(el);
   el.setAttribute('inert', '');
   el.setAttribute('aria-hidden', 'true');
 }
@@ -104,160 +122,103 @@ function finishHomeIntro() {
   homeIntroPlaying.value = false;
 }
 let routeNavigationId = 0;
-let activeSlideNavigationId = 0;
 let settledEnterNavigationId = 0;
-let pendingSlideResumeFrame: number | undefined;
-let pendingSlideResumeTimer: number | undefined;
-let pendingSlideResumeNavId = 0;
+let routeTransitionFailsafe: number | undefined;
 const activeLeavingPages = new Set<Element>();
 const enteringPageNavigation = new WeakMap<Element, number>();
-let removeRouteGuard: (() => void) | undefined;
+let removeRouteHook: (() => void) | undefined;
 
-function clearPendingSlideResume() {
-  if (pendingSlideResumeFrame !== undefined) {
-    cancelAnimationFrame(pendingSlideResumeFrame);
-    pendingSlideResumeFrame = undefined;
+function settleRouteTransition(navId: number, timedOut = false) {
+  if (navId !== routeNavigationId || !isRouteTransitioning.value) return;
+  for (const page of activeLeavingPages) {
+    if (!page.isConnected) activeLeavingPages.delete(page);
   }
-  window.clearTimeout(pendingSlideResumeTimer);
-  pendingSlideResumeTimer = undefined;
-  pendingSlideResumeNavId = 0;
-}
+  if (!timedOut && (settledEnterNavigationId !== navId || activeLeavingPages.size > 0 || cityTransitionDirection.value))
+    return;
 
-function pruneLeavingPages() {
-  for (const el of activeLeavingPages) {
-    if (!el.isConnected) activeLeavingPages.delete(el);
-  }
-}
-
-function hasMovingRoutePage(): boolean {
-  const pages = viewContent.value?.querySelectorAll('.neoverse-page');
-  if (!pages) return false;
-  for (const page of pages) {
-    if (
-      page.classList.contains('route-forward-enter-active') ||
-      page.classList.contains('route-forward-leave-active') ||
-      page.classList.contains('route-back-enter-active') ||
-      page.classList.contains('route-back-leave-active')
-    ) {
-      return true;
-    }
-    if (
-      typeof page.getAnimations === 'function' &&
-      page.getAnimations().some((animation) => animation.playState === 'running' || animation.pending)
-    ) {
-      return true;
-    }
-    if (Math.abs(page.getBoundingClientRect().left) > 0.5) {
-      return true;
-    }
-    const transform = getComputedStyle(page).transform;
-    if (!transform || transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)') continue;
-    if (typeof DOMMatrixReadOnly === 'function') {
-      const matrix = new DOMMatrixReadOnly(transform);
-      if (Math.hypot(matrix.m41, matrix.m42) > 0.5) return true;
-    } else {
-      return true;
-    }
-  }
-  return false;
-}
-
-function completeSlideResume(navId: number) {
-  pruneLeavingPages();
-  clearPendingSlideResume();
-  if (navId !== routeNavigationId || activeSlideNavigationId !== navId || activeLeavingPages.size > 0) return;
   window.clearTimeout(routeTransitionFailsafe);
   routeTransitionFailsafe = undefined;
-  activeSlideNavigationId = 0;
-  glassRenderer?.resume();
+  activeLeavingPages.clear();
+  cityTransitionDirection.value = null;
+  if (!isSectionPath(stageTargetPath.value)) stageOrbitActive.value = false;
+  isRouteTransitioning.value = false;
+  document.documentElement.classList.remove('route-transition-scroll-lock');
+  window.clearTimeout(scrollLockTimer);
 }
 
-function scheduleSlideGlassResume(navId: number) {
-  pruneLeavingPages();
-  if (navId !== routeNavigationId || activeSlideNavigationId !== navId || settledEnterNavigationId !== navId) {
-    return;
-  }
-  if (
-    pendingSlideResumeNavId === navId &&
-    (pendingSlideResumeFrame !== undefined || pendingSlideResumeTimer !== undefined)
-  ) {
-    return;
-  }
-  clearPendingSlideResume();
-  pendingSlideResumeNavId = navId;
-  const deadline = performance.now() + 1200;
-  let settledFrames = 0;
-  const step = () => {
-    pendingSlideResumeFrame = undefined;
-    pruneLeavingPages();
-    if (navId !== routeNavigationId || activeSlideNavigationId !== navId) return;
-    if (activeLeavingPages.size > 0 || hasMovingRoutePage()) {
-      settledFrames = 0;
-      if (performance.now() < deadline) {
-        pendingSlideResumeFrame = requestAnimationFrame(step);
-        return;
-      }
-    } else {
-      settledFrames += 1;
-      if (settledFrames < 2) {
-        pendingSlideResumeFrame = requestAnimationFrame(step);
-        return;
-      }
+function armRouteTransitionFailsafe(navId: number) {
+  window.clearTimeout(routeTransitionFailsafe);
+  // A hidden tab may not dispatch its normal animation-end events.
+  routeTransitionFailsafe = window.setTimeout(() => settleRouteTransition(navId, true), 1500);
+}
+
+function holdSlidesForHome() {
+  const pages = viewContent.value?.querySelectorAll<HTMLElement>(
+    '[data-route-motion^="slide-"]:is(.route-view-enter-active, .route-view-leave-active)',
+  );
+  if (!pages?.length) return;
+  // Read every visible position before changing any transition styles.
+  const positions = Array.from(pages, (page) => getComputedStyle(page).transform);
+  pages.forEach((page, index) => {
+    page.style.setProperty('--route-home-departure-transform', positions[index] ?? 'none');
+    page.classList.add('route-home-departure');
+    if (page.classList.contains('route-view-leave-active')) {
+      // The sampled transform already includes this page's scroll compensation.
+      page.style.setProperty('--route-leave-shift', '0px');
+      page.dataset.routeMotion = 'to-home';
     }
-    if (activeLeavingPages.size === 0) completeSlideResume(navId);
-  };
-  const scheduleFallback = (delayMs: number) => {
-    window.clearTimeout(pendingSlideResumeTimer);
-    pendingSlideResumeTimer = window.setTimeout(() => {
-      pendingSlideResumeTimer = undefined;
-      pruneLeavingPages();
-      if (navId !== routeNavigationId || activeSlideNavigationId !== navId) return;
-      if (!document.hidden && (activeLeavingPages.size > 0 || hasMovingRoutePage()) && performance.now() < deadline) {
-        scheduleFallback(150);
-        return;
-      }
-      if (activeLeavingPages.size === 0) completeSlideResume(navId);
-    }, delayMs);
-  };
-  pendingSlideResumeFrame = requestAnimationFrame(step);
-  scheduleFallback(650);
+  });
+}
+
+function releaseHomeDeparture(el: HTMLElement) {
+  if (!el.classList.contains('route-home-departure')) return;
+  el.classList.remove('route-home-departure');
+  el.style.removeProperty('--route-home-departure-transform');
 }
 
 function handlePageLeaveDone(el: Element) {
   activeLeavingPages.delete(el);
-  pruneLeavingPages();
-  if (activeLeavingPages.size > 0) return;
-  if (activeSlideNavigationId === routeNavigationId) {
-    scheduleSlideGlassResume(routeNavigationId);
-  } else if (activeSlideNavigationId === 0) {
-    glassRenderer?.resume();
-  }
+  releaseHomeDeparture(el as HTMLElement);
+  settleRouteTransition(routeNavigationId);
 }
 
-const pageTransitionName = ref('route-forward');
+let pageMotion: 'slide-forward' | 'slide-back' | 'to-home' | 'from-home' = 'slide-forward';
 const viewIndex = (path: string) =>
   Math.max(
     0,
     NAV_ITEMS.findIndex((item) => item.path === path),
   );
-const pageTransition = computed(() => ({
-  name: pageTransitionName.value,
+// Nuxt can retain a leaving branch's transition props during a rapid switch.
+// Use one Vue transition name and choose the motion on the actual DOM node.
+const pageTransition = {
+  name: 'route-view',
   onBeforeLeave: (el: Element) => {
-    (el as HTMLElement).style.setProperty('--route-leave-shift', `${-leaveScrollOffset}px`);
+    const page = el as HTMLElement;
+    page.dataset.routeMotion = page.classList.contains('route-home-departure') ? 'to-home' : pageMotion;
+    page.style.setProperty('--route-leave-shift', `${-leaveScrollOffset}px`);
     activeLeavingPages.add(el);
-    clearPendingSlideResume();
   },
   onAfterLeave: handlePageLeaveDone,
   onLeaveCancelled: handlePageLeaveDone,
   onBeforeEnter: (el: Element) => {
+    const page = el as HTMLElement;
+    releaseHomeDeparture(page);
+    page.dataset.routeMotion = pageMotion;
+    page.classList.toggle('route-home-return', pageMotion === 'to-home');
     enteringPageNavigation.set(el, routeNavigationId);
     armRouteTransitionFailsafe(routeNavigationId);
   },
-  onAfterEnter: settleStageAfterEnter,
+  onAfterEnter: (el: Element) => {
+    const navId = enteringPageNavigation.get(el);
+    enteringPageNavigation.delete(el);
+    if (navId !== routeNavigationId) return;
+    settledEnterNavigationId = navId;
+    settleRouteTransition(navId);
+  },
   onEnterCancelled: (el: Element) => {
     enteringPageNavigation.delete(el);
   },
-}));
+};
 const skeletonView = computed(() => {
   if (route.path === '/projects') return 'projects';
   if (route.path === '/focus') return 'focus';
@@ -265,31 +226,6 @@ const skeletonView = computed(() => {
   return 'home';
 });
 const isSectionPath = (path: string) => NAV_ITEMS.some((item) => item.path === path && item.path !== '/');
-// transitionend 在后台/被遮挡的标签页可能永不触发，Vue Transition 没有
-// 显式 timeout 时会一直等待，isRouteTransitioning 便永远无法复位——
-// pulse 页会卡在骨架屏并显示旧数据。正常路径仍由 settleStageAfterEnter /
-// completeCityTransition 提前复位，这里只挂一个兜底计时器。
-let routeTransitionFailsafe: number | undefined;
-const armRouteTransitionFailsafe = (navId: number, attempts = 0) => {
-  window.clearTimeout(routeTransitionFailsafe);
-  routeTransitionFailsafe = window.setTimeout(
-    () => {
-      if (navId !== routeNavigationId) return;
-      pruneLeavingPages();
-      if (!document.hidden && (activeLeavingPages.size > 0 || hasMovingRoutePage()) && attempts < 3) {
-        armRouteTransitionFailsafe(navId, attempts + 1);
-        return;
-      }
-      routeTransitionFailsafe = undefined;
-      clearPendingSlideResume();
-      activeLeavingPages.clear();
-      activeSlideNavigationId = 0;
-      isRouteTransitioning.value = false;
-      glassRenderer?.resume();
-    },
-    attempts === 0 ? 1500 : 400,
-  );
-};
 
 let scrollLockTimer: number | undefined;
 // Captured before the scroll resets to 0 so the outgoing page can stay glued
@@ -316,76 +252,28 @@ const stageOrbitActive = ref(isSectionPath(route.path));
 // transition cannot be mistaken for a transition that is returning home.
 const stageTargetPath = ref(route.path);
 const cityTransitionDirection = ref<'from-home' | 'to-home' | null>(null);
-const homeContentSettled = ref(false);
 
 function completeCityTransition(direction: 'from-home' | 'to-home') {
   if (cityTransitionDirection.value !== direction) return;
-
   if (direction === 'to-home') {
     if (stageTargetPath.value !== '/') return;
-    // The Home handoff owns the last background frame. Keep the shared stage
-    // mounted until CityBackdrop's camera fade has actually ended.
+    // Keep the camera until the final frame matches the persistent Home canvas.
     stageOrbitActive.value = false;
-    isRouteTransitioning.value = false;
-    window.clearTimeout(routeTransitionFailsafe);
-    routeTransitionFailsafe = undefined;
-    document.documentElement.classList.remove('route-transition-scroll-lock');
-    window.clearTimeout(scrollLockTimer);
   } else if (!isSectionPath(stageTargetPath.value)) {
     return;
   }
-
   cityTransitionDirection.value = null;
+  settleRouteTransition(routeNavigationId);
 }
 
-function settleStageAfterEnter(el?: Element) {
-  const enterNavId = el ? enteringPageNavigation.get(el) : undefined;
-  if (el) enteringPageNavigation.delete(el);
-  if (routeNavigationId > 0 && enterNavId !== routeNavigationId) return;
-  settledEnterNavigationId = enterNavId ?? routeNavigationId;
-  pruneLeavingPages();
-  // 整页平移结束后让共享 Glass 渲染器做一次完整刷新，使边缘与落定 DOM 对齐。
-  if (activeSlideNavigationId === settledEnterNavigationId) {
-    scheduleSlideGlassResume(settledEnterNavigationId);
-  } else if (activeSlideNavigationId === 0 && activeLeavingPages.size === 0) {
-    glassRenderer?.resume();
-  }
-  const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const isNormalHomeReturn =
-    stageTargetPath.value === '/' && cityTransitionDirection.value === 'to-home' && !isReducedMotion;
-  if (!isNormalHomeReturn) isRouteTransitioning.value = false;
-  if (activeSlideNavigationId === 0) {
-    window.clearTimeout(routeTransitionFailsafe);
-    routeTransitionFailsafe = undefined;
-  }
-  document.documentElement.classList.remove('route-transition-scroll-lock');
-  window.clearTimeout(scrollLockTimer);
-
-  if (stageTargetPath.value === '/') {
-    // Vue can finish the page enter before the shared city animation reaches
-    // its final frame. Reduced motion has no animation event; normal motion
-    // is finalized by CityBackdrop when the camera fade ends.
-    if (!cityTransitionDirection.value || isReducedMotion) {
-      stageOrbitActive.value = false;
-      cityTransitionDirection.value = null;
-    }
-  } else if (!isSectionPath(stageTargetPath.value)) {
-    stageOrbitActive.value = false;
-    cityTransitionDirection.value = null;
-  }
-  if (stageTargetPath.value !== '/') homeContentSettled.value = false;
-}
-
-// 过渡相关状态必须在导航起点同步就绪：实测 route.path 的 pre-flush watcher
-// 会晚于过渡开始才触发，导致本次过渡用到上一次的过渡名（方向错乱）。因此
-// 全部逻辑放在 router.beforeEach 里 —— 它严格早于任何渲染/过渡。
+// A successful router commit is synchronous with this hook and still precedes
+// Vue's page patch. Do not start camera/scroll work during lazy loading or guards.
 if (import.meta.client) {
-  removeRouteGuard = useRouter().beforeEach((to, from) => {
-    if (!from || to.path === from.path) return;
+  removeRouteHook = useRouter().afterEach((to, from, failure) => {
+    if (failure || !from.matched.length || to.path === from.path) return;
     routeNavigationId += 1;
+    cancelLayoutHandoff(activePanel());
     settledEnterNavigationId = 0;
-    pruneLeavingPages();
-    clearPendingSlideResume();
     if (homeIntroPending.value) finishHomeIntro();
     homeIntroPlayed.value = false;
     bottomChromeEntering.value = false;
@@ -394,27 +282,18 @@ if (import.meta.client) {
     bootRevealCleanupTimer = undefined;
     isRouteTransitioning.value = true;
     armRouteTransitionFailsafe(routeNavigationId);
+    const animateCamera = !prefersReducedMotion();
     // 主页与三个正式子页共享同一段城市构图：涉及主页时由背景完成
     // 推近/拉远，子页内容只做轻微位移；只有 dock 内的非主页之间才整屏平移。
     if (to.path === '/') {
-      pageTransitionName.value = 'route-to-home';
-      cityTransitionDirection.value = isSectionPath(from.path) ? 'to-home' : null;
-      homeContentSettled.value = isSectionPath(from.path);
+      holdSlidesForHome();
+      pageMotion = 'to-home';
+      cityTransitionDirection.value = animateCamera && isSectionPath(from.path) ? 'to-home' : null;
     } else if (from.path === '/') {
-      pageTransitionName.value = 'route-from-home';
-      cityTransitionDirection.value = isSectionPath(to.path) ? 'from-home' : null;
+      pageMotion = 'from-home';
+      cityTransitionDirection.value = animateCamera && isSectionPath(to.path) ? 'from-home' : null;
     } else {
-      pageTransitionName.value = viewIndex(to.path) >= viewIndex(from.path) ? 'route-forward' : 'route-back';
-    }
-    // 子页之间的整屏横滑只做位移：暂停共享 Glass 渲染器的逐帧重枚举与遮挡
-    // 命中测试，过渡结束（settleStageAfterEnter / 兜底计时器）再一次性刷新。
-    // 主页往返涉及缩放/相机编排，不走轻量路径。
-    if (pageTransitionName.value === 'route-forward' || pageTransitionName.value === 'route-back') {
-      activeSlideNavigationId = routeNavigationId;
-      glassRenderer?.suspend(viewContent.value ? { exclude: viewContent.value } : undefined);
-    } else {
-      activeSlideNavigationId = 0;
-      if (activeLeavingPages.size === 0) glassRenderer?.resume();
+      pageMotion = viewIndex(to.path) >= viewIndex(from.path) ? 'slide-forward' : 'slide-back';
     }
     stageTargetPath.value = to.path;
     if (isSectionPath(to.path)) {
@@ -464,12 +343,12 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   bootDisposed = true;
   clearBootSchedule();
-  clearPendingSlideResume();
+  cancelLayoutHandoff(activePanel());
   window.clearTimeout(routeTransitionFailsafe);
   window.clearTimeout(scrollLockTimer);
   activeLeavingPages.clear();
-  removeRouteGuard?.();
-  removeRouteGuard = undefined;
+  removeRouteHook?.();
+  removeRouteHook = undefined;
 });
 </script>
 
@@ -488,16 +367,14 @@ onBeforeUnmount(() => {
     class="app-view-stage"
     :class="{
       'app-view-stage--orbit': stageOrbitActive,
-      'app-view-stage--city-from-home': cityTransitionDirection === 'from-home',
       'app-view-stage--city-to-home': cityTransitionDirection === 'to-home',
-      'app-view-stage--home-restored': homeContentSettled,
       'app-view-stage--intro-played': homeIntroPlayed,
       'app-view-stage--intro-pending': homeIntroPending,
       'app-view-stage--boot-revealed': bootRevealing,
     }"
   >
     <div class="app-view-background" aria-hidden="true">
-      <HomeCosmos :active="route.path === '/'"/>
+      <HomeCosmos :active="stageTargetPath === '/'" />
     </div>
     <CityBackdrop
       :active="stageOrbitActive"
@@ -555,6 +432,11 @@ onBeforeUnmount(() => {
   visibility: hidden;
   opacity: 0;
 }
+/* Keep the retiring overlay painted during its presence exit, but not interactive. */
+#__nuxt .dashboard-loading[inert] {
+  display: block;
+  pointer-events: none;
+}
 /* Fade only ordinary foreground copy. The fading skeleton supplies the
    full-page handoff without compositing any real glass surface or ancestor. */
 .app-view-stage--boot-revealed :is(.panel-title, .panel-description, .project-card__copy),
@@ -578,8 +460,7 @@ onBeforeUnmount(() => {
   opacity: 0 !important;
   animation: none !important;
 }
-/* These overrides belong only to the initial home instance. Route navigation
-   clears intro-played and keeps the existing city handoff untouched. */
+/* Only the first visit docks the logo directly into the header. */
 .app-view-stage.app-view-stage--intro-played .home-panel__header {
   opacity: 1;
   animation: none;
@@ -588,6 +469,7 @@ onBeforeUnmount(() => {
   will-change: auto;
 }
 .app-view-stage.app-view-stage--intro-pending .home-brand { visibility: hidden; }
+.app-view-stage .route-home-return :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials a),
 .app-view-stage.app-view-stage--intro-played :is(.home-avatar, .home-panel__copy, .home-socials a) {
   animation-name: home-intro-content-enter;
   animation-duration: var(--motion-intro-content);
@@ -595,12 +477,29 @@ onBeforeUnmount(() => {
   animation-delay: 0ms;
   will-change: auto;
 }
-.app-view-stage.app-view-stage--intro-played .home-panel__copy { animation-delay: var(--motion-intro-content-stagger); }
-.app-view-stage.app-view-stage--intro-played .home-socials a {
+:is(.app-view-stage.app-view-stage--intro-played, .route-home-return) .home-panel__copy {
+  animation-delay: var(--motion-intro-content-stagger);
+}
+:is(.app-view-stage.app-view-stage--intro-played, .route-home-return) .home-socials a {
   animation-delay: calc(2 * var(--motion-intro-content-stagger) + var(--home-intro-link-index) * var(--motion-intro-content-stagger));
 }
-.app-view-stage.app-view-stage--intro-played .home-panel__status {
+:is(.app-view-stage.app-view-stage--intro-played, .route-home-return) .home-panel__status {
   animation-delay: calc(4 * var(--motion-intro-content-stagger));
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The camera handoff releases the same entrance used after the logo lands. */
+  .app-view-stage--city-to-home .route-home-return,
+  .route-home-return.route-view-leave-active {
+    --home-entry-animation-play-state: paused;
+  }
+  .app-view-stage--city-to-home .route-home-return
+    :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials, .home-panel__status) {
+    visibility: hidden;
+  }
+  .route-home-return .home-panel__shade {
+    animation: boot-content-reveal var(--motion-city-home-match-duration) linear
+      var(--motion-city-home-match-delay) backwards;
+  }
 }
 .bottom-chrome--intro-reveal {
   /* Release the opacity/transform compositing boundary after entry so the
@@ -631,53 +530,37 @@ onBeforeUnmount(() => {
   from { opacity: 0; transform: translate3d(0, var(--motion-intro-content-distance), 0); }
   to { opacity: 1; transform: none; }
 }
-/* 手机桌面式整屏横滑：两页同速平移、全程不透明。enter/leave 的 active 类
-   声明完全相同的 transform 过渡，快速连点打断时浏览器对同一属性做平滑
-   retarget——中途改道不跳变，中间页自然从当前位置继续滑出（飞过效果）。 */
-.route-forward-enter-active,
-.route-forward-leave-active,
-.route-back-enter-active,
-.route-back-leave-active {
+/* Only section-to-section navigation has horizontal motion. */
+.route-view-enter-active[data-route-motion^='slide-'],
+.route-view-leave-active[data-route-motion^='slide-'] {
   transition: transform var(--motion-route-slide) var(--motion-ease-emphasized);
   will-change: transform;
 }
-.route-forward-enter-active,
-.route-back-enter-active { position: relative; z-index: 1; }
-/* 只锚 top/left/right 而不设 bottom/height：离开页高度保持内容自然高度，
-   不被较矮的进入页压缩裁切（滚动补偿位移后仍完整可见）。 */
-.route-forward-leave-active,
-.route-back-leave-active { position: absolute; z-index: 0; top: 0; left: 0; right: 0; pointer-events: none; }
-.route-forward-enter-from { transform: translate3d(100%, 0, 0); }
-.route-forward-leave-to { transform: translate3d(-100%, var(--route-leave-shift, 0px), 0); }
-.route-back-enter-from { transform: translate3d(-100%, 0, 0); }
-.route-back-leave-to { transform: translate3d(100%, var(--route-leave-shift, 0px), 0); }
-/* Home and the child pages share one skyline. The fixed city backdrop performs
-   the spatial pull-back/push-in while child content enters without placing its
-   glass cards inside an opacity-composited ancestor. */
-.route-to-home-enter-active {
-  transition: opacity var(--motion-city-content) var(--motion-ease-standard)
-    var(--motion-city-return-content-delay);
-}
-.route-from-home-enter-active {
+.route-view-enter-active { position: relative; z-index: 1; }
+/* Leaving pages keep their natural height and the scroll position they left from. */
+.route-view-leave-active { position: absolute; z-index: 0; top: 0; left: 0; right: 0; pointer-events: none; }
+.route-view-enter-from[data-route-motion='slide-forward'] { transform: translate3d(100%, 0, 0); }
+.route-view-leave-to[data-route-motion='slide-forward'] { transform: translate3d(-100%, var(--route-leave-shift, 0px), 0); }
+.route-view-enter-from[data-route-motion='slide-back'] { transform: translate3d(-100%, 0, 0); }
+.route-view-leave-to[data-route-motion='slide-back'] { transform: translate3d(100%, var(--route-leave-shift, 0px), 0); }
+
+.route-view-enter-active[data-route-motion='from-home'] {
+  z-index: 2;
   animation: route-child-content-reveal var(--motion-city-handoff) linear both;
 }
-.route-from-home-enter-active [data-surface='glass-elevated'] {
+.route-view-enter-active[data-route-motion='from-home'] [data-surface='glass-elevated'] {
   animation: route-child-card-enter var(--motion-card-entry-duration) var(--motion-ease-emphasized)
     var(--motion-city-content-delay) both;
 }
-.route-to-home-leave-active,
-.route-from-home-leave-active {
+.route-view-leave-active:is([data-route-motion='to-home'], [data-route-motion='from-home']) {
+  z-index: 1;
+  top: var(--route-leave-shift, 0px);
   transition: opacity var(--motion-fast) var(--motion-ease-standard);
   will-change: opacity;
 }
-.route-to-home-enter-active { position: relative; z-index: 1; }
-.route-to-home-leave-active { position: absolute; z-index: 2; top: var(--route-leave-shift, 0px); left: 0; right: 0; pointer-events: none; }
-.route-to-home-enter-from,
-.route-to-home-leave-to,
-.route-from-home-leave-to { opacity: 0; }
-.route-from-home-enter-active { position: relative; z-index: 2; }
-.route-from-home-leave-active { position: absolute; z-index: 1; top: var(--route-leave-shift, 0px); left: 0; right: 0; pointer-events: none; }
-.route-from-home-enter-from { transform: none; }
+.route-view-leave-to:is([data-route-motion='to-home'], [data-route-motion='from-home']) { opacity: 0; }
+.route-view-leave-active[data-route-motion='to-home'] { z-index: 2; }
+
 @keyframes route-child-content-reveal {
   0%,
   46% { visibility: hidden; }
@@ -701,46 +584,33 @@ html.route-transition-scroll-lock { overflow: hidden !important; }
   .app-view-stage--boot-revealed :is(.panel-title, .panel-description, .project-card__copy),
   .bottom-chrome--boot-revealed :is(svg, .ui-navigation-item__label, .ui-control-surface__indicator, .ui-segmented-control__option, .site-footer__filing) { animation-duration: var(--motion-reduced-feedback); }
   .app-view-stage.app-view-stage--intro-played :is(.home-avatar, .home-panel__copy, .home-socials a),
+  .app-view-stage .route-home-return :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials a),
   .bottom-chrome--intro-reveal {
     opacity: 1;
     animation: none;
     filter: none;
     transform: none;
   }
-  .route-forward-enter-active,
-  .route-forward-leave-active,
-  .route-back-enter-active,
-  .route-back-leave-active {
+  .route-view-enter-active[data-route-motion^='slide-'],
+  .route-view-leave-active[data-route-motion^='slide-'],
+  .route-view-leave-active:is([data-route-motion='to-home'], [data-route-motion='from-home']) {
     transition: opacity var(--motion-reduced-feedback) var(--motion-ease-standard);
     will-change: opacity;
   }
-  .route-forward-enter-from,
-  .route-back-enter-from,
-  .route-forward-leave-to,
-  .route-back-leave-to {
+  .route-view-enter-from[data-route-motion^='slide-'],
+  .route-view-leave-to[data-route-motion^='slide-'] {
     transform: translate3d(0, var(--route-leave-shift, 0px), 0);
     opacity: 0;
   }
-  .route-to-home-enter-active,
-  .route-to-home-leave-active,
-  .route-from-home-leave-active {
-    transition: opacity var(--motion-reduced-feedback) var(--motion-ease-standard);
-    will-change: opacity;
-  }
-  .route-from-home-enter-active {
-    animation: none;
-    transition: none;
-    will-change: auto;
-  }
-  .route-from-home-enter-active [data-surface='glass-elevated'] {
+  .route-view-enter-active[data-route-motion='from-home'],
+  .route-view-enter-active[data-route-motion='from-home'] [data-surface='glass-elevated'] {
     animation: none;
   }
-  .route-to-home-enter-from,
-  .route-to-home-leave-to,
-  .route-from-home-leave-to {
-    opacity: 0;
-  }
-  .route-from-home-enter-from { transform: none; }
+}
+.neoverse-page.route-home-departure {
+  transform: var(--route-home-departure-transform);
+  transition-property: opacity;
+  will-change: opacity;
 }
 @media print { .bottom-chrome { display: none; } }
 </style>

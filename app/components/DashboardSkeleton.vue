@@ -27,7 +27,7 @@ const emptyPulse = createEmptyPulse();
       </div>
 
       <section v-else-if="view === 'focus'" class="dashboard-loading__panel dashboard-loading__panel--focus">
-        <div class="dashboard-loading__panel-heading dashboard-loading__panel-heading--focus">
+        <div class="dashboard-loading__panel-heading dashboard-loading__panel-heading--focus" data-neoverse-layout-handoff="focus-heading">
           <div class="dashboard-loading__panel-heading-copy">
             <UiSkeleton variant="rect" class="dashboard-loading__heading-line dashboard-loading__heading-line--title" />
             <div class="dashboard-loading__heading-description">
@@ -38,7 +38,7 @@ const emptyPulse = createEmptyPulse();
         </div>
 
         <div class="dashboard-loading__focus-stage">
-          <UiCard surface="glass-elevated" class="dashboard-loading__focus-orbit">
+          <UiCard surface="glass-elevated" class="dashboard-loading__focus-orbit" data-neoverse-layout-handoff="focus-orbit">
             <div class="dashboard-loading__focus-bar">
               <UiSkeleton variant="rect" class="dashboard-loading__focus-command" />
               <UiSkeleton variant="rect" class="dashboard-loading__focus-meta" />
@@ -67,7 +67,7 @@ const emptyPulse = createEmptyPulse();
             </div>
           </UiCard>
 
-          <UiCard surface="glass-elevated" class="dashboard-loading__focus-inspector">
+          <UiCard surface="glass-elevated" class="dashboard-loading__focus-inspector" data-neoverse-layout-handoff="focus-inspector">
             <div class="dashboard-loading__focus-bar">
               <UiSkeleton variant="rect" class="dashboard-loading__focus-command" />
               <UiSkeleton variant="rect" class="dashboard-loading__focus-meta" />
@@ -90,7 +90,7 @@ const emptyPulse = createEmptyPulse();
           </UiCard>
         </div>
 
-        <UiCard surface="glass-elevated" class="dashboard-loading__focus-interests">
+        <UiCard surface="glass-elevated" class="dashboard-loading__focus-interests" data-neoverse-layout-handoff="focus-interests">
           <div class="dashboard-loading__focus-interests-main">
             <div class="dashboard-loading__focus-interests-head">
               <UiSkeleton variant="circle" class="dashboard-loading__focus-interests-icon" />
@@ -115,19 +115,17 @@ const emptyPulse = createEmptyPulse();
 
 <style scoped>
 .dashboard-loading {
-  position: fixed;
+  /* Follow document scroll restoration, just like the page being revealed. */
+  position: absolute;
   z-index: 120;
-  inset: 0;
-  overflow: auto;
+  inset: 0 0 auto;
+  overflow: hidden;
   padding: 0;
   background: var(--background-primary);
-  scrollbar-width: none;
 }
 
 .dashboard-loading--orbit { background: transparent; }
 .dashboard-loading--home { background: transparent; }
-
-.dashboard-loading::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 .dashboard-loading__label {
   position: absolute;

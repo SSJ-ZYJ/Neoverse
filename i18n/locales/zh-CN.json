@@ -43,6 +43,9 @@
     "title": "我的项目",
     "description": "记录持续维护的开源作品，也记录仍在探索中的工程实践。",
     "viewSource": "查看源码",
+    "viewShowcase": "查看展示",
+    "viewDemo": "查看演示",
+    "demoUnavailable": "暂未开放",
     "practiceStatus": {
       "building": "持续开发",
       "experimental": "实验探索",
@@ -128,10 +131,9 @@
     "notUpdated": "暂无更新时间",
     "unavailableTitle": "GitHub 动态暂不可用",
     "errorTitle": "GitHub 数据加载失败",
-    "unavailable": "GitHub 活动数据暂时无法获取。这里不会展示模拟的贡献记录。",
+    "retryHint": "请稍后重试。",
     "fallbackProjects": "查看我的项目",
     "fallbackGithub": "前往 GitHub",
-    "error": "GitHub 数据暂时不可用，页面不会使用模拟活动代替。",
     "retry": "重试",
     "landscape": {
       "title": "贡献活动",

@@ -15,6 +15,8 @@ const emit = defineEmits<{ 'transition-end': [direction: CityTransitionDirection
 
 const backdrop = ref<HTMLElement | null>(null);
 const track = ref<HTMLElement | null>(null);
+const camera = ref<HTMLElement | null>(null);
+const overlay = ref<HTMLElement | null>(null);
 let trackAnimation: Animation | undefined;
 
 function applyWindowVars(direction: CityTransitionDirection | null, elapsed = getCityMotionElapsed(performance.now())) {
@@ -77,7 +79,20 @@ onMounted(() => {
 
 watch(
   () => props.direction,
-  (direction) => {
+  (direction, previous) => {
+    const root = backdrop.value;
+    if (root) {
+      // This component owns the direction attribute, so its old animation is
+      // still measurable here, before Vue patches the new direction.
+      const oldCamera = direction && previous && camera.value ? getComputedStyle(camera.value) : undefined;
+      const oldOverlay = direction && previous && overlay.value ? getComputedStyle(overlay.value) : undefined;
+      const transform = oldCamera?.transform ?? '';
+      const opacity = oldCamera?.opacity ?? '';
+      const overlayOpacity = oldOverlay?.opacity ?? '';
+      root.style.setProperty('--city-handoff-transform', transform);
+      root.style.setProperty('--city-handoff-camera-opacity', opacity);
+      root.style.setProperty('--city-handoff-overlay-opacity', overlayOpacity);
+    }
     const timestamp = performance.now();
     const elapsed = getCityMotionElapsed(timestamp);
     applyWindowVars(direction, elapsed);
@@ -97,12 +112,13 @@ onBeforeUnmount(() => {
     ref="backdrop"
     class="city-backdrop"
     :class="{ 'city-backdrop--active': active }"
+    :data-city-direction="direction ?? undefined"
     aria-hidden="true"
     @animationend="handleAnimationEnd"
   >
     <div ref="track" class="city-backdrop__track">
-      <div class="city-backdrop__camera" />
+      <div ref="camera" class="city-backdrop__camera" />
     </div>
-    <div class="city-backdrop__overlay" />
+    <div ref="overlay" class="city-backdrop__overlay" />
   </div>
 </template>

@@ -19,6 +19,16 @@ const FRAME_INTERVAL = 1000 / 30;
 const GLASS_BLUR_RADIUS = 10;
 const TAU = Math.PI * 2;
 
+type GlassSample = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  opacity: number;
+  radius: number;
+};
+const glassSamples: GlassSample[] = [];
+
 let frame = 0;
 let lastFrame = 0;
 let width = 0;
@@ -62,13 +72,6 @@ const resize = (layoutSize?: Pick<DOMRectReadOnly, 'width' | 'height'>) => {
   const nextHeight = Math.max(1, Math.round(height * pixelRatio));
   if (element.width !== nextWidth) element.width = nextWidth;
   if (element.height !== nextHeight) element.height = nextHeight;
-
-  glassSource ??= document.createElement('canvas');
-  glassRegion ??= document.createElement('canvas');
-  if (glassSource.width !== nextWidth) glassSource.width = nextWidth;
-  if (glassSource.height !== nextHeight) glassSource.height = nextHeight;
-  glassSourceContext ??= glassSource.getContext('2d');
-  glassRegionContext ??= glassRegion.getContext('2d');
 };
 
 const drawBackdrop = (context: CanvasRenderingContext2D, motion: CityMotionFrame) => {
@@ -97,6 +100,11 @@ const drawBackdrop = (context: CanvasRenderingContext2D, motion: CityMotionFrame
   return true;
 };
 
+function growGlassBuffer(buffer: HTMLCanvasElement, width: number, height: number) {
+  if (buffer.width < width) buffer.width = width;
+  if (buffer.height < height) buffer.height = height;
+}
+
 /**
  * Chromium may expose backdrop-filter without sampling an animated canvas.
  * Mirror and blur the canvas beneath each social link so the glass surface
@@ -104,7 +112,7 @@ const drawBackdrop = (context: CanvasRenderingContext2D, motion: CityMotionFrame
  */
 const drawSocialGlass = (context: CanvasRenderingContext2D) => {
   const element = canvas.value;
-  if (!element || !glassSource || !glassRegion || !glassSourceContext || !glassRegionContext) return;
+  if (!element) return;
 
   const canvasBounds = element.getBoundingClientRect();
   const links = document.querySelectorAll<HTMLElement>('.home-socials a');
@@ -114,15 +122,16 @@ const drawSocialGlass = (context: CanvasRenderingContext2D) => {
   const viewportToCanvasY = element.height / canvasBounds.height;
   const radiusScale = Math.min(viewportToCanvasX, viewportToCanvasY);
 
-  glassSourceContext.setTransform(1, 0, 0, 1, 0, 0);
-  glassSourceContext.clearRect(0, 0, glassSource.width, glassSource.height);
-  glassSourceContext.drawImage(element, 0, 0);
-
+  const canvasWidth = element.width;
+  const canvasHeight = element.height;
   const blurRadius = GLASS_BLUR_RADIUS * pixelRatio;
   const padding = Math.ceil(blurRadius * 3);
 
-  context.save();
-  context.setTransform(1, 0, 0, 1, 0, 0);
+  let count = 0;
+  let minLeft = canvasWidth;
+  let minTop = canvasHeight;
+  let maxRight = 0;
+  let maxBottom = 0;
 
   for (const link of links) {
     const copy = link.closest<HTMLElement>('.home-panel__copy');
@@ -135,26 +144,68 @@ const drawSocialGlass = (context: CanvasRenderingContext2D) => {
     const bounds = link.getBoundingClientRect();
     const left = Math.max(0, Math.floor((bounds.left - canvasBounds.left) * viewportToCanvasX));
     const top = Math.max(0, Math.floor((bounds.top - canvasBounds.top) * viewportToCanvasY));
-    const right = Math.min(element.width, Math.ceil((bounds.right - canvasBounds.left) * viewportToCanvasX));
-    const bottom = Math.min(element.height, Math.ceil((bounds.bottom - canvasBounds.top) * viewportToCanvasY));
+    const right = Math.min(canvasWidth, Math.ceil((bounds.right - canvasBounds.left) * viewportToCanvasX));
+    const bottom = Math.min(canvasHeight, Math.ceil((bounds.bottom - canvasBounds.top) * viewportToCanvasY));
     if (right <= left || bottom <= top) continue;
 
+    const sample = glassSamples[count] ?? { left: 0, top: 0, right: 0, bottom: 0, opacity: 0, radius: 0 };
+    glassSamples[count] = sample;
+    count += 1;
+    sample.left = left;
+    sample.top = top;
+    sample.right = right;
+    sample.bottom = bottom;
+    sample.opacity = effectiveOpacity;
+    sample.radius = (Number.parseFloat(linkStyle.borderTopLeftRadius) || 0) * radiusScale;
+    minLeft = Math.min(minLeft, left);
+    minTop = Math.min(minTop, top);
+    maxRight = Math.max(maxRight, right);
+    maxBottom = Math.max(maxBottom, bottom);
+  }
+  if (count === 0) return;
+
+  // All links sample the unmodified frame. Copy only their padded union before
+  // painting any blur back to the visible canvas.
+  const cropLeft = Math.max(0, minLeft - padding);
+  const cropTop = Math.max(0, minTop - padding);
+  const cropWidth = Math.min(canvasWidth, maxRight + padding) - cropLeft;
+  const cropHeight = Math.min(canvasHeight, maxBottom + padding) - cropTop;
+  glassSource ??= document.createElement('canvas');
+  glassRegion ??= document.createElement('canvas');
+  const source = glassSource;
+  const region = glassRegion;
+  glassSourceContext ??= source.getContext('2d');
+  glassRegionContext ??= region.getContext('2d');
+  const sourceContext = glassSourceContext;
+  const regionContext = glassRegionContext;
+  if (!sourceContext || !regionContext) return;
+
+  growGlassBuffer(source, cropWidth, cropHeight);
+  sourceContext.clearRect(0, 0, cropWidth, cropHeight);
+  sourceContext.drawImage(element, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+
+  const filter = `blur(${blurRadius}px)`;
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+
+  for (let index = 0; index < count; index++) {
+    const sample = glassSamples[index];
+    if (!sample) continue;
+    const { left, top, right, bottom, opacity, radius } = sample;
     const sourceLeft = Math.max(0, left - padding);
     const sourceTop = Math.max(0, top - padding);
-    const sourceRight = Math.min(element.width, right + padding);
-    const sourceBottom = Math.min(element.height, bottom + padding);
+    const sourceRight = Math.min(canvasWidth, right + padding);
+    const sourceBottom = Math.min(canvasHeight, bottom + padding);
     const regionWidth = sourceRight - sourceLeft;
     const regionHeight = sourceBottom - sourceTop;
 
-    if (glassRegion.width !== regionWidth) glassRegion.width = regionWidth;
-    if (glassRegion.height !== regionHeight) glassRegion.height = regionHeight;
-    glassRegionContext.setTransform(1, 0, 0, 1, 0, 0);
-    glassRegionContext.clearRect(0, 0, regionWidth, regionHeight);
-    glassRegionContext.filter = `blur(${blurRadius}px)`;
-    glassRegionContext.drawImage(
-      glassSource,
-      sourceLeft,
-      sourceTop,
+    growGlassBuffer(region, regionWidth, regionHeight);
+    regionContext.clearRect(0, 0, regionWidth, regionHeight);
+    regionContext.filter = filter;
+    regionContext.drawImage(
+      source,
+      sourceLeft - cropLeft,
+      sourceTop - cropTop,
       regionWidth,
       regionHeight,
       0,
@@ -162,19 +213,16 @@ const drawSocialGlass = (context: CanvasRenderingContext2D) => {
       regionWidth,
       regionHeight,
     );
-    glassRegionContext.filter = 'none';
 
     const clipWidth = right - left;
     const clipHeight = bottom - top;
-    const cssRadius = Number.parseFloat(linkStyle.borderTopLeftRadius) || 0;
-    const radius = Math.min(cssRadius * radiusScale, clipWidth / 2, clipHeight / 2);
 
     context.save();
-    context.globalAlpha = effectiveOpacity;
+    context.globalAlpha = opacity;
     context.beginPath();
-    context.roundRect(left, top, clipWidth, clipHeight, radius);
+    context.roundRect(left, top, clipWidth, clipHeight, Math.min(radius, clipWidth / 2, clipHeight / 2));
     context.clip();
-    context.drawImage(glassRegion, sourceLeft, sourceTop, regionWidth, regionHeight);
+    context.drawImage(region, 0, 0, regionWidth, regionHeight, sourceLeft, sourceTop, regionWidth, regionHeight);
     context.restore();
   }
 
@@ -289,14 +337,14 @@ const suspendPainting = () => {
 };
 
 watch(
-  () => props.active,
-  (active) => {
-    if (!import.meta.client) return;
-    // Resuming redraws from the shared city clock, so the handoff that reveals
-    // this canvas again still matches the child camera's final frame.
-    if (active) resumePainting();
-    else suspendPainting();
+  [() => props.active, isRouteTransitioning],
+  ([active]) => {
+    if (!active) suspendPainting();
+    // Reduced motion has no frame loop to repaint a canvas resized offscreen.
+    else if (reducedMotion?.matches) draw(performance.now());
+    else resumePainting();
   },
+  { flush: 'post' },
 );
 
 const handleVisibilityChange = () => {

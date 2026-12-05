@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { motionRoles } from '@neoverse-ui/motion';
 import { presence, UiBadge, UiCard, UiIconButton, UiSkeleton, UiSurface } from '@neoverse-ui/vue';
 import { BLOG_PREVIEW_LIMIT, type ProjectIcon, type ProjectId, type ProjectTone } from '#shared/constants';
 import type { ProjectPreview } from '#shared/types/projects';
@@ -48,6 +49,12 @@ const docsContent = computed(() => {
   return preview.content[preferredLocale].length ? preview.content[preferredLocale] : preview.content[fallbackLocale];
 });
 const docsLoadingRows = computed(() => (docsContent.value.some(({ featured }) => featured) ? 4 : 3));
+/* Hover lift follows the Motion spatial role instead of the shorter feedback
+   role, so the card settles into place rather than snapping upward. */
+const projectCardMotion = {
+  '--project-card-motion-duration': `var(${motionRoles.spatial.duration})`,
+  '--project-card-motion-easing': `var(${motionRoles.spatial.easing})`,
+} as const;
 const formatArticleDate = (value: string | null) => {
   if (!value) return '';
   return new Intl.DateTimeFormat(locale.value, {
@@ -59,11 +66,20 @@ const formatArticleDate = (value: string | null) => {
 </script>
 
 <template>
-  <UiCard as="article" surface="glass-elevated" class="project-card" :class="[`project-card--${project.id}`, { 'ui-surface-interactive': !skeleton, 'project-card--skeleton': skeleton }]" :aria-hidden="skeleton || undefined">
+  <UiCard
+    as="article"
+    surface="glass-elevated"
+    class="project-card"
+    :style="projectCardMotion"
+    :class="[`project-card--${project.id}`, { 'project-card--skeleton': skeleton }]"
+    :aria-hidden="skeleton || undefined"
+    :data-neoverse-layout-handoff="`project-${project.id}`"
+    data-neoverse-layout-handoff-resize
+  >
     <div class="project-card__main">
       <div v-if="skeleton" class="project-card__copy">
         <div class="project-card__title-row">
-          <UiSkeleton variant="rect" class="project-card__icon project-card__icon--skeleton" />
+          <UiSkeleton variant="rect" class="project-card__icon-skeleton" />
           <UiSkeleton variant="rect" class="project-card__skeleton-title" />
           <UiSkeleton variant="rect" class="project-card__skeleton-category" />
         </div>
@@ -180,10 +196,32 @@ const formatArticleDate = (value: string | null) => {
 <style scoped>
 .project-card {
   --project-card-gutter: clamp(0.85rem, 1.3vw, 1.15rem);
+  --project-card-lift: var(--neoverse-space-1);
   display: flex;
   min-width: 0;
   flex-direction: column;
   padding: 0;
+  transition: transform var(--project-card-motion-duration) var(--project-card-motion-easing);
+}
+@media (hover: hover) {
+  .project-card:not(.project-card--skeleton):hover:not(:active) {
+    transform: translateY(calc(var(--project-card-lift) * -1));
+  }
+}
+.project-card:not(.project-card--skeleton):active {
+  transform: translateY(0) scale(var(--neoverse-surface-interactive-active-scale));
+}
+.project-card:focus-visible {
+  outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
+  outline-offset: var(--neoverse-focus-ring-offset);
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-card {
+    transition: none;
+  }
+  .project-card:is(:hover, :active) {
+    transform: none;
+  }
 }
 .project-card__repo-icon--filled { fill: currentColor; stroke: none; }
 .project-card__main {
@@ -307,7 +345,9 @@ const formatArticleDate = (value: string | null) => {
   text-decoration: none;
 }
 .project-card__title-row { display: flex; align-items: center; gap: 0.55rem; }
-.project-card__icon { --project-icon-tone: var(--accent-primary); display: grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border: 1px solid color-mix(in srgb, var(--project-icon-tone) 24%, var(--border-subtle)); border-radius: var(--radius-control); color: var(--project-icon-tone); background: var(--neoverse-surface-inset-refraction), color-mix(in srgb, var(--project-icon-tone) 8%, var(--neoverse-surface-inset-dense-fill)); box-shadow: inset 0 1px 0 var(--neoverse-surface-inset-highlight), 0 0 0.8rem color-mix(in srgb, var(--project-icon-tone) 10%, transparent); }
+.project-card__icon,
+.project-card__icon-skeleton { width: 2rem; height: 2rem; flex: 0 0 auto; border-radius: var(--radius-control); }
+.project-card__icon { --project-icon-tone: var(--accent-primary); display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--project-icon-tone) 24%, var(--border-subtle)); color: var(--project-icon-tone); background: var(--neoverse-surface-inset-refraction), color-mix(in srgb, var(--project-icon-tone) 8%, var(--neoverse-surface-inset-dense-fill)); box-shadow: inset 0 1px 0 var(--neoverse-surface-inset-highlight), 0 0 0.8rem color-mix(in srgb, var(--project-icon-tone) 10%, transparent); }
 .project-card__icon--mint { --project-icon-tone: var(--accent-secondary); }
 .project-card__icon svg { width: 1.08rem; height: 1.08rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; filter: drop-shadow(0 0 0.3rem color-mix(in srgb, var(--project-icon-tone) 22%, transparent)); }
 .project-card__title-row h3 {
@@ -329,7 +369,6 @@ const formatArticleDate = (value: string | null) => {
 .project-card__description { display: -webkit-box; overflow: hidden; margin: 0; color: var(--text-secondary); font-size: var(--text-card-description); line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .project-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem var(--project-card-gutter) var(--project-card-gutter); border-top: var(--neoverse-border-width-thin) solid var(--border-subtle); }
 .project-card__tags { display: flex; min-width: 0; flex-wrap: wrap; gap: 0.3rem; }
-.project-card__icon--skeleton { border: 0; background: transparent; box-shadow: none; }
 .project-card__skeleton-title { width: min(100%, 12rem); height: 1.15rem; border-radius: var(--radius-control); }
 .project-card__skeleton-category { width: 20%; height: 0.72rem; margin-inline-start: auto; border-radius: var(--radius-control); }
 .project-card__description--skeleton { display: grid; gap: 0.4rem; margin-top: 0.35rem; }
@@ -364,7 +403,7 @@ const formatArticleDate = (value: string | null) => {
     line-height: 1.45;
     -webkit-line-clamp: 2;
   }
-  :global(:lang(en)) .project-card__description {
+  .project-card__description:lang(en) {
     min-height: calc(1.45em * 2);
   }
   .project-card__preview {

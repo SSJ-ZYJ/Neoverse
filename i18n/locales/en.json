@@ -43,6 +43,9 @@
     "title": "My Projects",
     "description": "Open-source work I maintain, alongside engineering projects still taking shape.",
     "viewSource": "View source",
+    "viewShowcase": "View showcase",
+    "viewDemo": "View demo",
+    "demoUnavailable": "Not open yet",
     "practiceStatus": {
       "building": "Actively developing",
       "experimental": "Experimental",
@@ -128,10 +131,9 @@
     "notUpdated": "No update available",
     "unavailableTitle": "GitHub activity unavailable",
     "errorTitle": "Failed to load GitHub data",
-    "unavailable": "GitHub activity is temporarily unavailable. No simulated contribution records are shown.",
+    "retryHint": "Please try again later.",
     "fallbackProjects": "Browse my projects",
     "fallbackGithub": "Visit GitHub",
-    "error": "GitHub data is temporarily unavailable. No simulated activity is shown.",
     "retry": "Retry",
     "landscape": {
       "title": "Contribution Activity",

@@ -7,6 +7,7 @@ export const SITE = {
   github: 'https://github.com/SSJ-ZYJ',
   docs: 'https://docs.shenshijun.space',
   docsRepository: 'https://github.com/SSJ-ZYJ/Neoverse-Doc',
+  design: 'https://design.shenshijun.space',
   blog: 'https://blog.shenshijun.space',
   blogRepository: 'https://github.com/SSJ-ZYJ/SSJ-Blog',
   bilibili: 'https://space.bilibili.com/293619559/',
@@ -138,9 +139,21 @@ export const BLOG_PREVIEW_LIMIT = 4;
 // Work without a live content preview stays separate from the Docs / Blog cards.
 // An unpublished project does not receive a made-up external URL.
 export const PRACTICE_PROJECTS = [
-  { id: 'ui', status: 'building', href: 'https://github.com/SSJ-ZYJ/Neoverse-UI' },
-  { id: 'nexus', status: 'experimental', href: null },
-  { id: 'xca', status: 'inDevelopment', href: 'https://github.com/XAUFE-CA/XCA-Portal/' },
+  {
+    id: 'ui',
+    status: 'building',
+    href: SITE.design,
+    repoHref: 'https://github.com/SSJ-ZYJ/Neoverse-UI',
+    demoUnavailable: false,
+  },
+  { id: 'nexus', status: 'experimental', href: null, repoHref: null, demoUnavailable: false },
+  {
+    id: 'xca',
+    status: 'inDevelopment',
+    href: null,
+    repoHref: 'https://github.com/XAUFE-CA/XCA-Portal/',
+    demoUnavailable: true,
+  },
 ] as const;
 
 export function createEmptyProjectPreviews(): ProjectPreviews {
