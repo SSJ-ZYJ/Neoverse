@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "dev": "nuxt dev",
     "build": "nuxt build",
@@ -15,6 +15,7 @@
     "test:browser-geometry": "bun scripts/check-browser-geometry.ts",
     "test:repository-pulse": "bun test scripts/check-repository-pulse.test.ts",
     "test:ui-css": "bun scripts/check-ui-css.ts",
+    "ui:sync": "bun ../Neoverse-UI/scripts/sync/sync-consumer.ts --consumer .",
     "check:ui-boundary": "bun scripts/check-ui-boundary.ts",
     "typecheck": "nuxt typecheck",
     "format": "biome format --write .",
@@ -24,21 +25,26 @@
     "check": "biome check --write . && bun run check:ui-boundary && bun run test:ui-css && nuxt typecheck"
   },
   "dependencies": {
-    "@neoverse-ui/glass-runtime": "^0.2.2",
-    "@neoverse-ui/motion": "^0.2.2",
-    "@neoverse-ui/tailwind": "^0.3.1",
-    "@neoverse-ui/tokens": "^0.3.1",
-    "@neoverse-ui/vue": "^0.4.0",
-    "@nuxtjs/i18n": "^10.6.0",
-    "nuxt": "^4.6.4"
+    "@neoverse-ui/glass-runtime": "^0.3.0",
+    "@neoverse-ui/motion": "^0.3.0",
+    "@neoverse-ui/tailwind": "^0.4.0",
+    "@neoverse-ui/tokens": "^0.4.0",
+    "@neoverse-ui/vue": "^0.5.0",
+    "@nuxtjs/i18n": "^10.7.0",
+    "nuxt": "^4.7.0"
+  },
+  "overrides": {
+    "@neoverse-ui/overlay-runtime": "^0.4.0",
+    "vue-router": "5.5.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.5",
-    "@iconify-json/lucide": "^1.2.151",
-    "@iconify-json/simple-icons": "^1.2.101",
-    "@playwright/test": "1.64.0",
-    "@tailwindcss/vite": "^4.3.4",
-    "tailwindcss": "^4.3.4",
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
+    "@iconify-json/lucide": "^1.2.160",
+    "@iconify-json/simple-icons": "^1.2.104",
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "unplugin-icons": "^24.0.0",
     "vue-tsc": "^3.3.14"
