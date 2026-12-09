@@ -35,7 +35,9 @@ const activeTooltip = shallowRef<DayTooltip | null>(null);
 const chartScroller = ref<HTMLElement | null>(null);
 const chartEdgeOffset = ref(0);
 const chartScrollerStyle = computed(() =>
-  chartEdgeOffset.value === 0 ? undefined : { '--contribution-edge-transform': `translateX(${chartEdgeOffset.value}px)` },
+  chartEdgeOffset.value === 0
+    ? undefined
+    : { '--contribution-edge-transform': `translateX(${chartEdgeOffset.value}px)` },
 );
 let chartPointerSession: ChartPointerSession | null = null;
 let chartMotionFrame: number | undefined;
@@ -130,7 +132,7 @@ function hideDayTooltip(event: Event) {
 function onTooltipScroll() {
   const tooltip = activeTooltip.value;
   if (!tooltip) return;
-  if (tooltip.trigger.matches(':focus-visible')) {
+  if (tooltip.trigger.matches(":focus-visible:not(:where([data-neoverse-focus-origin='pointer']))")) {
     positionDayTooltip(tooltip.day, tooltip.trigger);
   } else {
     clearDayTooltip();
@@ -622,7 +624,7 @@ onBeforeUnmount(() => {
 .contribution-card__loading-chart > .contribution-card__legend--chart { margin-top: 0.5rem; }
 .contribution-day { display: block; aspect-ratio: 1; border: 0; border-radius: min(var(--radius-xs), 25%); padding: 0; cursor: pointer; transition: filter var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
 .contribution-day:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 48%, transparent); transform: translateY(-1px); }
-.contribution-day:focus-visible { outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring); outline-offset: var(--neoverse-focus-ring-offset); }
+.contribution-day:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) { outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring); outline-offset: var(--neoverse-focus-ring-offset); }
 .contribution-day.is-blank { visibility: hidden; cursor: default; }
 .contribution-card__empty { min-height: 7rem; justify-content: center; }
 /* 统计横排三列：取代原右侧纵向 16.5rem 的高柱。 */

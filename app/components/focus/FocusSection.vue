@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusElement } from '@neoverse-ui/overlay-runtime';
 import { UiBadge, UiCard } from '@neoverse-ui/vue';
 import type { Component } from 'vue';
 import { FOCUS_DOMAINS } from '#shared/constants';
@@ -203,7 +204,7 @@ function selectDomainByIndex(index: number, source: InteractionSource) {
   if (!target) return;
   selectedId.value = target.id;
   const button = source === 'beacon' ? beaconButtons.value[target.id] : inspectorButtons.value[target.id];
-  button?.focus();
+  focusElement(button);
 }
 
 function stepDomain(delta: number, source: InteractionSource) {
@@ -815,7 +816,7 @@ function stepDomain(delta: number, source: InteractionSource) {
   content: '';
 }
 
-.orbit-beacon:focus-visible {
+.orbit-beacon:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
   border-radius: var(--radius-pill);
   outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
   outline-offset: 0.45rem;
@@ -1076,18 +1077,18 @@ function stepDomain(delta: number, source: InteractionSource) {
   transform: scaleY(1);
 }
 
-.inspector-card:focus-visible {
+.inspector-card:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
   outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
   outline-offset: var(--neoverse-focus-ring-offset);
 }
 
 @media (forced-colors: active) {
-  :is(.inspector-card:not(:focus-visible), .inspector-card__icon, .inspector-card__items li) {
+  :is(.inspector-card:not(:focus-visible:not(:where([data-neoverse-focus-origin='pointer']))), .inspector-card__icon, .inspector-card__items li) {
     outline: var(--inspector-rim-width) solid ButtonText;
     outline-offset: calc(-1 * var(--inspector-rim-width));
   }
 
-  .inspector-card.is-active:not(:focus-visible) {
+  .inspector-card.is-active:not(:focus-visible:not(:where([data-neoverse-focus-origin='pointer']))) {
     outline-color: Highlight;
   }
 }

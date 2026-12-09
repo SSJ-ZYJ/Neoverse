@@ -5,11 +5,12 @@
     "": {
       "name": "shenshijun-space",
       "dependencies": {
-        "@neoverse-ui/glass-runtime": "^0.3.0",
-        "@neoverse-ui/motion": "^0.3.0",
-        "@neoverse-ui/tailwind": "^0.4.0",
-        "@neoverse-ui/tokens": "^0.4.0",
-        "@neoverse-ui/vue": "^0.5.0",
+        "@neoverse-ui/glass-runtime": "^0.3.1",
+        "@neoverse-ui/motion": "^0.4.0",
+        "@neoverse-ui/overlay-runtime": "^0.5.0",
+        "@neoverse-ui/tailwind": "^0.5.0",
+        "@neoverse-ui/tokens": "^0.5.0",
+        "@neoverse-ui/vue": "^0.6.0",
         "@nuxtjs/i18n": "^10.8.0",
         "nuxt": "^4.7.1",
       },
@@ -28,7 +29,7 @@
     },
   },
   "overrides": {
-    "@neoverse-ui/overlay-runtime": "^0.4.0",
+    "@neoverse-ui/overlay-runtime": "^0.5.0",
     "vue-router": "5.6.1",
   },
   "packages": {
@@ -232,17 +233,17 @@
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
 
-    "@neoverse-ui/glass-runtime": ["@neoverse-ui/glass-runtime@0.3.0", "", {}, "sha512-f7T0t/N5o+xtZjPwEN4/dogrDmYSBhy7AFduWUlcu7LUMS0dUoEiNxjH2V1/22FjYMTAGEMRVKRp8g3I2k5pbw=="],
+    "@neoverse-ui/glass-runtime": ["@neoverse-ui/glass-runtime@0.3.1", "", {}, "sha512-emIPDBj38WyqNISvMcvGrmKFo7sOI1dHufpDbbBUmoZ6lP7NGH7DOZfuatc/siWu/6MPMOEhacRw28usBy7eyg=="],
 
-    "@neoverse-ui/motion": ["@neoverse-ui/motion@0.3.0", "", { "dependencies": { "@neoverse-ui/tokens": "^0.4.0" } }, "sha512-2/W14Gvujp6FFiyv4KQuwEQmwRaDqVbLf3XLOjWjwqnoOlBKvRhkUMSH95CyPYpmgeeDJXm5/1r1cSDySrLamQ=="],
+    "@neoverse-ui/motion": ["@neoverse-ui/motion@0.4.0", "", { "dependencies": { "@neoverse-ui/tokens": "^0.5.0" } }, "sha512-nX+wsvCWdz9cTjlFyXbmWetGW5jbKtNjqwDv/WYY84LAYWSHkb0M9J4LF9uxF6zQP4liRIDEC0MCqQQxdaeq1w=="],
 
-    "@neoverse-ui/overlay-runtime": ["@neoverse-ui/overlay-runtime@0.4.0", "", {}, "sha512-kkxWE4p46Y/Si4FvOj4OvUv82UN/o3At8244N2vN43BQ7/kXYP0oQ+B5M9+yTl8jXIsjIAm03kt73q+UG2Xosw=="],
+    "@neoverse-ui/overlay-runtime": ["@neoverse-ui/overlay-runtime@0.5.0", "", {}, "sha512-rsoVq3nin5NNfWk+eCVrxKRSPTwJLcwvcRjcXK5FTvYF1e85jU38TnzeTRqvvB2U6mMXkHQ29s4r/pjfoyne5g=="],
 
-    "@neoverse-ui/tailwind": ["@neoverse-ui/tailwind@0.4.0", "", { "dependencies": { "@neoverse-ui/motion": "^0.3.0", "@neoverse-ui/tokens": "^0.4.0" } }, "sha512-tgiy+ND3EulZfc6Ue4v2hu4WquVim15dSNwtKYxarR7yGbzOfQaWF1QC9VvtU5W3PMgrNboEdRAD4QM/fvbhqg=="],
+    "@neoverse-ui/tailwind": ["@neoverse-ui/tailwind@0.5.0", "", { "dependencies": { "@neoverse-ui/motion": "^0.4.0", "@neoverse-ui/tokens": "^0.5.0" } }, "sha512-kzDpJFMJUqntKl27juqJwDgyx6nBt0vMEVsXgk3riQVqgj2/cfNPrAORWqvlvmT+gcCLjKnn3h83Ox2sAo0F/g=="],
 
-    "@neoverse-ui/tokens": ["@neoverse-ui/tokens@0.4.0", "", {}, "sha512-3MppkfRXDcVCuW0QYKUOOJ/cdEjKeipIm5yRC+ClKWfqF2/Srul9NtKqjLGhZlBZWY89y/RZsAE540jkMvKkDw=="],
+    "@neoverse-ui/tokens": ["@neoverse-ui/tokens@0.5.0", "", {}, "sha512-nCRx22hONUIJlKywfphxZ8zMYXJtDaFRWbomLDkfohW3JlNjI+d0yddSCLLFvLFCN4c3OOZnRd42ZOEboyzXeA=="],
 
-    "@neoverse-ui/vue": ["@neoverse-ui/vue@0.5.0", "", { "dependencies": { "@neoverse-ui/motion": "^0.3.0", "@neoverse-ui/overlay-runtime": "^0.4.0", "@neoverse-ui/tailwind": "^0.4.0", "@neoverse-ui/tokens": "^0.4.0" }, "peerDependencies": { "vue": ">=3.5.0 <4.0.0" } }, "sha512-sC909QnBqpIN8R5VkNGk4notDxaCu0FnUplnhRI1WGIgBwRrg8rH9UK7F3QnphnK/LxT8OzxVdXn43LesKpz8g=="],
+    "@neoverse-ui/vue": ["@neoverse-ui/vue@0.6.0", "", { "dependencies": { "@neoverse-ui/motion": "^0.4.0", "@neoverse-ui/overlay-runtime": "^0.5.0", "@neoverse-ui/tailwind": "^0.5.0", "@neoverse-ui/tokens": "^0.5.0" }, "peerDependencies": { "vue": ">=3.5.0 <4.0.0" } }, "sha512-aQBOj/8RWn6QIWQbpziS3bsbJkLesdmtTYzsfs+AxYkrPXbPdUqPV+LcsGwpb7/j9/MBbrCLSs7WkL09BSA2bQ=="],
 
     "@nodelib/fs.scandir": ["@nodelib/fs.scandir@2.1.5", "", { "dependencies": { "@nodelib/fs.stat": "2.0.5", "run-parallel": "^1.1.9" } }, "sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g=="],
 

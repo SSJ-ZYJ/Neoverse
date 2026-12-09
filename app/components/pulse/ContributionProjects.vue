@@ -300,7 +300,7 @@ const formatPercentage = (ratio: number) =>
 .activity-row:hover .activity-row__external {
   transform: translate(0.08rem, -0.08rem);
 }
-.activity-row:focus-visible {
+.activity-row:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
   border-radius: var(--radius-control);
   outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
   outline-offset: var(--neoverse-focus-ring-offset);

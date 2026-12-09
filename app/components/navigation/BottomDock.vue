@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import {
+  animateAppearanceChange,
   animateLayoutWidths,
   captureLayoutWidths,
   type LayoutWidthAnimation,
   type LayoutWidthSample,
   prefersReducedMotion,
 } from '@neoverse-ui/motion';
+// biome-ignore lint/style/useImportType: UiNavigationItem renders in the Vue template.
 import { UiDock, UiNavigationItem, UiSegmentedControl } from '@neoverse-ui/vue';
 import type { Component } from 'vue';
 import type { ViewId } from '#shared/constants';
 import { NAV_ITEMS } from '#shared/constants';
-import { localizedPath } from '#shared/seo';
+import { localizedPath, viewPath } from '#shared/seo';
 import IconLucideActivity from '~icons/lucide/activity';
 import IconLucideFolderOpen from '~icons/lucide/folder-open';
 import IconLucideHouse from '~icons/lucide/house';
@@ -138,9 +140,20 @@ async function selectLocale(value: string) {
 
   try {
     while (requestedLocale.value !== currentLocale.value) {
-      const target = requestedLocale.value;
-      await setLocale(target);
-      if (requestedLocale.value === target) break;
+      const view = viewPath(router.currentRoute.value.path);
+      const stillInView = () => viewPath(router.currentRoute.value.path) === view;
+      let appliedLocale = currentLocale.value;
+      // Match the Design Lab language crossfade. The selector and width motion stay live.
+      await animateAppearanceChange(
+        async () => {
+          appliedLocale = requestedLocale.value;
+          if (!stillInView() || appliedLocale === currentLocale.value) return;
+          await setLocale(appliedLocale);
+          await nextTick();
+        },
+        { kind: 'locale' },
+      );
+      if (!stillInView() || requestedLocale.value === appliedLocale) break;
     }
   } finally {
     pendingLocale.value = undefined;

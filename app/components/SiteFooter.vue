@@ -49,7 +49,7 @@ const { t } = useI18n();
 }
 
 .site-footer__filing:hover,
-.site-footer__filing:focus-visible {
+.site-footer__filing:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
   color: var(--text-secondary);
   background: var(--neoverse-control-hover-background);
 }

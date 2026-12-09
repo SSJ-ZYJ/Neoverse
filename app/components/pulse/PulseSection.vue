@@ -20,11 +20,13 @@ watch(
   () => props.loading,
   async (loading) => {
     const root = panel.value;
-    if (!root || isRouteTransitioning.value || root.closest('[inert]') || document.hidden || prefersReducedMotion()) return;
+    if (!root || isRouteTransitioning.value || root.closest('[inert]') || document.hidden || prefersReducedMotion())
+      return;
 
     const previous = captureLayoutHandoff(root);
     await nextTick();
-    if (panel.value === root && props.loading === loading && !isRouteTransitioning.value) playLayoutHandoff(root, previous);
+    if (panel.value === root && props.loading === loading && !isRouteTransitioning.value)
+      playLayoutHandoff(root, previous);
   },
 );
 onBeforeUnmount(() => cancelLayoutHandoff(panel.value));

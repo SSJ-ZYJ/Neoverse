@@ -211,7 +211,7 @@ const formatArticleDate = (value: string | null) => {
 .project-card:not(.project-card--skeleton):active {
   transform: translateY(0) scale(var(--neoverse-surface-interactive-active-scale));
 }
-.project-card:focus-visible {
+.project-card:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
   outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
   outline-offset: var(--neoverse-focus-ring-offset);
 }
@@ -286,7 +286,7 @@ const formatArticleDate = (value: string | null) => {
   color: inherit;
   text-decoration: none;
 }
-.project-card__preview a:focus-visible {
+.project-card__preview a:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
   border-radius: var(--radius-control-inner);
   outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
   outline-offset: var(--neoverse-focus-ring-offset);
@@ -323,7 +323,7 @@ const formatArticleDate = (value: string | null) => {
 .project-card__loading-line--title { width: 42%; height: 0.68rem; }
 .project-card__loading-line--description { width: 78%; }
 .project-card__loading-line--date { width: 24%; height: 0.5rem; }
-.project-card__preview a:is(:hover, :focus-visible) .project-card__preview-title {
+.project-card__preview a:is(:hover, :focus-visible:not(:where([data-neoverse-focus-origin='pointer']))) .project-card__preview-title {
   color: var(--accent-primary);
 }
 .project-card__preview-unavailable {

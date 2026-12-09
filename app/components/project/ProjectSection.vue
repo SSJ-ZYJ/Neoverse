@@ -245,11 +245,11 @@ function showDemoTooltip(event: MouseEvent) {
   right: 0;
   left: auto;
 }
-.project-panel__practice-link:not(.project-panel__practice-link--disabled):is(:hover, :focus-visible)::after { width: 100%; }
+.project-panel__practice-link:not(.project-panel__practice-link--disabled):is(:hover, :focus-visible:not(:where([data-neoverse-focus-origin='pointer'])))::after { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .project-panel__practice-link::after { transition: none; }
 }
-.project-panel__practice-link:focus-visible { outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring); outline-offset: var(--neoverse-focus-ring-offset); border-radius: var(--radius-control-inner); }
+.project-panel__practice-link:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) { outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring); outline-offset: var(--neoverse-focus-ring-offset); border-radius: var(--radius-control-inner); }
 .project-panel__title-skeleton { display: block; width: 10rem; height: 1.1em; }
 .project-panel__description-skeleton { display: block; width: min(100%, 40rem); height: 0.8rem; }
 .project-panel__description-skeleton--second { display: none; width: 74%; }

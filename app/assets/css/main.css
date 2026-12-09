@@ -59,9 +59,15 @@
     font: inherit;
   }
 
-  :where(a, button, input, [tabindex]):focus-visible {
+  :where(a, button, input, [tabindex]):focus-visible:not(:where([data-neoverse-focus-origin="pointer"])) {
     outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
     outline-offset: var(--neoverse-focus-ring-offset);
+  }
+
+  /* The pointer-origin attribute only cancels author rings; the UA default
+     :focus-visible ring still paints. Author `outline: none` is what beats it. */
+  [data-neoverse-focus-origin="pointer"]:focus-visible {
+    outline: none;
   }
 }
 

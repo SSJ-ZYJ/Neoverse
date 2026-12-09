@@ -201,7 +201,10 @@ const pageTransition = {
     const animation = page.animate(
       slide
         ? [{ transform }, { transform: `translateX(${-slideDirection * 100}%)` }]
-        : [{ transform, opacity }, { transform, opacity: 0 }],
+        : [
+            { transform, opacity },
+            { transform, opacity: 0 },
+          ],
       slide ? slideTiming : fadeTiming,
     );
     const finish = () => {
@@ -310,7 +313,12 @@ if (import.meta.client) {
   removeRouteHook = useRouter().afterEach((to, from, failure) => {
     const destination = viewPath(to.path);
     const source = viewPath(from.path);
-    if (failure || !from.matched.length || destination === source) return;
+    if (failure || !from.matched.length) return;
+    if (destination === source) {
+      // Nuxt sees a different URL when only the locale prefix changes.
+      if (to.path !== from.path && to.hash === from.hash) to.meta.scrollToTop = false;
+      return;
+    }
     // Vue cancels the old enter hook before onBeforeLeave. Sample the painted
     // position now, then retire any older outgoing page.
     interruptedEntry = sampleInterruptedEntry();
