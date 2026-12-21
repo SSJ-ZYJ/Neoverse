@@ -22,7 +22,7 @@ const demoTooltipPosition = ref({ left: '0px', top: '0px' });
 const PRACTICE_LINK_LABELS: Record<(typeof practiceProjects)[number]['id'], string> = {
   ui: 'projects.viewShowcase',
   nexus: 'projects.viewSource',
-  xca: 'projects.viewSource',
+  xca: 'projects.viewDemo',
 };
 
 function setPracticeLinkUnderlineOrigin(event: MouseEvent) {

@@ -54,7 +54,8 @@
     "practiceStatus": {
       "building": "持续开发",
       "experimental": "实验探索",
-      "inDevelopment": "开发中"
+      "inDevelopment": "开发中",
+      "live": "已上线"
     },
     "practice": {
       "ui": {

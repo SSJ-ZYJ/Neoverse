@@ -54,7 +54,8 @@
     "practiceStatus": {
       "building": "Actively developing",
       "experimental": "Experimental",
-      "inDevelopment": "In development"
+      "inDevelopment": "In development",
+      "live": "Live"
     },
     "practice": {
       "ui": {
