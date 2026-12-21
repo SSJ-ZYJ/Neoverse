@@ -423,6 +423,7 @@ onBeforeUnmount(() => {
     v-if="homeIntroPending"
     :playing="homeIntroPlaying"
     @reveal="finishBoot"
+    @handoff="finishBoot"
     @complete="finishHomeIntro"
   />
   <Transition name="nv" @before-leave="retireLoadingLayer">

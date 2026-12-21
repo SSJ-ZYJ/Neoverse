@@ -67,6 +67,9 @@ onMounted(() => {
           radius="24%"
           class="home-avatar__skeleton"
         />
+        <!-- The avatar is the production LCP element; hint it as high priority
+             (the initial HTML already discovers it, and the skeleton reserves
+             its box, so no extra preload or layout change is needed). -->
         <img
           v-if="!skeleton"
           ref="avatarImg"
@@ -74,6 +77,7 @@ onMounted(() => {
           alt=""
           width="320"
           height="320"
+          fetchpriority="high"
           :class="{ 'is-loaded': avatarLoaded }"
           @load="avatarLoaded = true"
         />

@@ -3,7 +3,7 @@ import { presence } from '@neoverse-ui/vue';
 import { cssTimeToMilliseconds } from '~/utils/homeIntroTiming';
 
 const props = defineProps<{ playing: boolean }>();
-const emit = defineEmits<{ reveal: []; complete: [] }>();
+const emit = defineEmits<{ reveal: []; complete: []; handoff: [] }>();
 const { t } = useI18n();
 useHead({
   link: [
@@ -112,10 +112,9 @@ async function play() {
   const fill = duration('--motion-intro-fill');
   const dockDelay = Math.max(duration('--motion-intro-dock-delay'), fillDelay + 2 * fill);
   const dock = duration('--motion-intro-dock');
-  const revealLead = duration('--motion-intro-reveal-lead');
   const captionDelay = duration('--motion-intro-caption-delay');
   const easing = styles.getPropertyValue('--motion-ease-emphasized').trim();
-  const timings = [draw, stagger, fillDelay, fill, dockDelay, dock, revealLead, captionDelay];
+  const timings = [draw, stagger, fillDelay, fill, dockDelay, dock, captionDelay];
   if (timings.some((value) => !Number.isFinite(value) || value < 0)) {
     complete();
     return;
@@ -182,20 +181,19 @@ async function play() {
         const x = to.left + to.width / 2 - (from.left + from.width / 2);
         const y = to.top + to.height / 2 - (from.top + from.height / 2);
         const scale = to.width / from.width;
+        // Let the page rise while the mark flies home instead of waiting for
+        // it to land. Every phase keeps its authored duration; only the
+        // landing handoff runs in parallel with the docking flight.
+        revealing.value = true;
+        emit('handoff');
         docking.value = true;
         const dockingAnimation = mark.animate(
           [{ transform: 'translate(0, 0)' }, { transform: `translate(${x}px, ${y}px) scale(${scale})` }],
           { duration: dock, easing, fill: 'forwards' },
         );
         animations.push(dockingAnimation);
-        // Hand the mark to the header and start content only after it lands.
+        // Resolve when the mark lands so the header brand takes over.
         void dockingAnimation.finished.then(complete, () => {});
-        schedule(
-          () => {
-            revealing.value = true;
-          },
-          Math.max(0, dock - revealLead),
-        );
       } catch {
         complete();
       }
