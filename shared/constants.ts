@@ -149,7 +149,7 @@ export const PRACTICE_PROJECTS = [
   { id: 'nexus', status: 'experimental', href: null, repoHref: null, demoUnavailable: false },
   {
     id: 'xca',
-    status: 'live',
+    status: 'building',
     href: 'https://portal.xcac.net',
     repoHref: 'https://github.com/XAUFE-CA/XCA-Portal/',
     demoUnavailable: false,

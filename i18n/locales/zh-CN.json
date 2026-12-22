@@ -50,12 +50,12 @@
     "viewSource": "查看源码",
     "viewShowcase": "查看展示",
     "viewDemo": "查看演示",
+    "clickToEnter": "点击进入",
     "demoUnavailable": "暂未开放",
     "practiceStatus": {
       "building": "持续开发",
       "experimental": "实验探索",
-      "inDevelopment": "开发中",
-      "live": "已上线"
+      "inDevelopment": "开发中"
     },
     "practice": {
       "ui": {

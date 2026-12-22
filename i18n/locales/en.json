@@ -50,12 +50,12 @@
     "viewSource": "View source",
     "viewShowcase": "View showcase",
     "viewDemo": "View demo",
+    "clickToEnter": "Click to enter",
     "demoUnavailable": "Not open yet",
     "practiceStatus": {
       "building": "Actively developing",
       "experimental": "Experimental",
-      "inDevelopment": "In development",
-      "live": "Live"
+      "inDevelopment": "In development"
     },
     "practice": {
       "ui": {

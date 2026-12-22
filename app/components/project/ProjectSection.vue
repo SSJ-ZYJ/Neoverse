@@ -22,7 +22,7 @@ const demoTooltipPosition = ref({ left: '0px', top: '0px' });
 const PRACTICE_LINK_LABELS: Record<(typeof practiceProjects)[number]['id'], string> = {
   ui: 'projects.viewShowcase',
   nexus: 'projects.viewSource',
-  xca: 'projects.viewDemo',
+  xca: 'projects.clickToEnter',
 };
 
 function setPracticeLinkUnderlineOrigin(event: MouseEvent) {
@@ -256,7 +256,6 @@ function showDemoTooltip(event: MouseEvent) {
 .project-panel__practice-category-skeleton { width: 8.4rem; height: 0.7rem; }
 .project-panel__practice-status-skeleton { width: 8.5rem; height: 1.45rem; border-radius: var(--radius-pill); }
 .project-panel__practice-status-skeleton--nexus { width: 6.2rem; }
-.project-panel__practice-status-skeleton--xca { width: 6.8rem; }
 .project-panel__practice-card-title-skeleton { width: 10rem; height: 1.25rem; }
 .project-panel__practice-description-skeleton { display: grid; gap: 0.8rem; }
 .project-panel__practice-description-skeleton span { display: block; width: 100%; height: 0.72rem; }
