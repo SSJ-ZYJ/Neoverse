@@ -5,12 +5,12 @@
     "": {
       "name": "shenshijun-space",
       "dependencies": {
-        "@neoverse-ui/glass-runtime": "^0.3.1",
-        "@neoverse-ui/motion": "^0.4.0",
-        "@neoverse-ui/overlay-runtime": "^0.5.0",
-        "@neoverse-ui/tailwind": "^0.5.0",
-        "@neoverse-ui/tokens": "^0.5.0",
-        "@neoverse-ui/vue": "^0.6.0",
+        "@neoverse-ui/glass-runtime": "^0.3.2",
+        "@neoverse-ui/motion": "^0.4.1",
+        "@neoverse-ui/overlay-runtime": "^0.5.1",
+        "@neoverse-ui/tailwind": "^0.5.1",
+        "@neoverse-ui/tokens": "^0.5.1",
+        "@neoverse-ui/vue": "^0.6.1",
         "@nuxtjs/i18n": "^10.8.0",
         "nuxt": "^4.7.1",
       },
@@ -29,7 +29,7 @@
     },
   },
   "overrides": {
-    "@neoverse-ui/overlay-runtime": "^0.5.0",
+    "@neoverse-ui/overlay-runtime": "^0.5.1",
     "vue-router": "5.6.1",
   },
   "packages": {
@@ -233,17 +233,17 @@
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
 
-    "@neoverse-ui/glass-runtime": ["@neoverse-ui/glass-runtime@0.3.1", "", {}, "sha512-emIPDBj38WyqNISvMcvGrmKFo7sOI1dHufpDbbBUmoZ6lP7NGH7DOZfuatc/siWu/6MPMOEhacRw28usBy7eyg=="],
+    "@neoverse-ui/glass-runtime": ["@neoverse-ui/glass-runtime@0.3.2", "", {}, "sha512-FQuwygzsDMYti8PRQfmUNi/NL4OGo7BUJreOCwqsqHPJobrk0Ttb7+U4X3WFFyzRZHLvmKNKuIVXQ2pV9fpwgg=="],
 
-    "@neoverse-ui/motion": ["@neoverse-ui/motion@0.4.0", "", { "dependencies": { "@neoverse-ui/tokens": "^0.5.0" } }, "sha512-nX+wsvCWdz9cTjlFyXbmWetGW5jbKtNjqwDv/WYY84LAYWSHkb0M9J4LF9uxF6zQP4liRIDEC0MCqQQxdaeq1w=="],
+    "@neoverse-ui/motion": ["@neoverse-ui/motion@0.4.1", "", { "dependencies": { "@neoverse-ui/tokens": "^0.5.1" } }, "sha512-959BW9zcpmI7Mf6vEJZ0XU8pRMYIDnh/80rSxGNF86KtCBpDip7sSR79/rl5J0p/eYQgVxQennhkL3dXZjls7Q=="],
 
-    "@neoverse-ui/overlay-runtime": ["@neoverse-ui/overlay-runtime@0.5.0", "", {}, "sha512-rsoVq3nin5NNfWk+eCVrxKRSPTwJLcwvcRjcXK5FTvYF1e85jU38TnzeTRqvvB2U6mMXkHQ29s4r/pjfoyne5g=="],
+    "@neoverse-ui/overlay-runtime": ["@neoverse-ui/overlay-runtime@0.5.1", "", {}, "sha512-MGj4sfDF2DrS5MXAyP6jzlJKnd4mtOz972jrBu3izPQuHV9n1CQDGi+gjqTz1BBrkyJzk5H6ZcsyDmMibh2iBA=="],
 
-    "@neoverse-ui/tailwind": ["@neoverse-ui/tailwind@0.5.0", "", { "dependencies": { "@neoverse-ui/motion": "^0.4.0", "@neoverse-ui/tokens": "^0.5.0" } }, "sha512-kzDpJFMJUqntKl27juqJwDgyx6nBt0vMEVsXgk3riQVqgj2/cfNPrAORWqvlvmT+gcCLjKnn3h83Ox2sAo0F/g=="],
+    "@neoverse-ui/tailwind": ["@neoverse-ui/tailwind@0.5.1", "", { "dependencies": { "@neoverse-ui/motion": "^0.4.1", "@neoverse-ui/tokens": "^0.5.1" } }, "sha512-LQfIJbK3Xi6uRcN0McdjwgefluhqScnIYrhGrxVbK1GTPtu3KRWytts65f5czxxqvB6+/qCJ1NTsu5sX2lKvhw=="],
 
-    "@neoverse-ui/tokens": ["@neoverse-ui/tokens@0.5.0", "", {}, "sha512-nCRx22hONUIJlKywfphxZ8zMYXJtDaFRWbomLDkfohW3JlNjI+d0yddSCLLFvLFCN4c3OOZnRd42ZOEboyzXeA=="],
+    "@neoverse-ui/tokens": ["@neoverse-ui/tokens@0.5.1", "", {}, "sha512-aF1mOarDTwlVmkjMZp954O2C6qbvvdrXY8bZj5BvpDHKirn6Ljb6Y3HvuipvXNr6CFdTM+gX+tgMic6olYVL7w=="],
 
-    "@neoverse-ui/vue": ["@neoverse-ui/vue@0.6.0", "", { "dependencies": { "@neoverse-ui/motion": "^0.4.0", "@neoverse-ui/overlay-runtime": "^0.5.0", "@neoverse-ui/tailwind": "^0.5.0", "@neoverse-ui/tokens": "^0.5.0" }, "peerDependencies": { "vue": ">=3.5.0 <4.0.0" } }, "sha512-aQBOj/8RWn6QIWQbpziS3bsbJkLesdmtTYzsfs+AxYkrPXbPdUqPV+LcsGwpb7/j9/MBbrCLSs7WkL09BSA2bQ=="],
+    "@neoverse-ui/vue": ["@neoverse-ui/vue@0.6.1", "", { "dependencies": { "@neoverse-ui/motion": "^0.4.1", "@neoverse-ui/overlay-runtime": "^0.5.1", "@neoverse-ui/tailwind": "^0.5.1", "@neoverse-ui/tokens": "^0.5.1" }, "peerDependencies": { "vue": ">=3.5.0 <4.0.0" } }, "sha512-66Hze5ds2GUxb6vhxcMGk5x2sVVkvkWj8l8E6Pm3fd+Fb+psFqegWXo5+KG5hJPBgGbQejO1kP7CKj0LMZulZQ=="],
 
     "@nodelib/fs.scandir": ["@nodelib/fs.scandir@2.1.5", "", { "dependencies": { "@nodelib/fs.stat": "2.0.5", "run-parallel": "^1.1.9" } }, "sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g=="],
 

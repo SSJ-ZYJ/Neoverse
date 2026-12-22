@@ -27,17 +27,17 @@
     "check": "biome check --write . && bun run check:ui-boundary && bun run test:ui-css && nuxt typecheck"
   },
   "dependencies": {
-    "@neoverse-ui/glass-runtime": "^0.3.1",
-    "@neoverse-ui/motion": "^0.4.0",
-    "@neoverse-ui/overlay-runtime": "^0.5.0",
-    "@neoverse-ui/tailwind": "^0.5.0",
-    "@neoverse-ui/tokens": "^0.5.0",
-    "@neoverse-ui/vue": "^0.6.0",
+    "@neoverse-ui/glass-runtime": "^0.3.2",
+    "@neoverse-ui/motion": "^0.4.1",
+    "@neoverse-ui/overlay-runtime": "^0.5.1",
+    "@neoverse-ui/tailwind": "^0.5.1",
+    "@neoverse-ui/tokens": "^0.5.1",
+    "@neoverse-ui/vue": "^0.6.1",
     "@nuxtjs/i18n": "^10.8.0",
     "nuxt": "^4.7.1"
   },
   "overrides": {
-    "@neoverse-ui/overlay-runtime": "^0.5.0",
+    "@neoverse-ui/overlay-runtime": "^0.5.1",
     "vue-router": "5.6.1"
   },
   "devDependencies": {
