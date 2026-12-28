@@ -88,10 +88,6 @@
   --motion-reduced-feedback: 180ms;
   --motion-ease-standard: var(--neoverse-motion-state-easing);
   --motion-ease-emphasized: var(--neoverse-motion-spatial-easing);
-  --pulse-heatmap-edge-resistance: 0.28;
-  --pulse-heatmap-edge-max-px: 52;
-  --pulse-heatmap-inertia-friction: 0.92;
-  --pulse-heatmap-spring-frequency: 0.012;
   --pulse-heatmap-cell-size: clamp(0.68rem, 1.3cqi, 0.95rem);
   --pulse-heatmap-cell-gap: clamp(0.16rem, 0.22cqi, 0.22rem);
   --content-max: var(--neoverse-layout-page-max-width);
@@ -113,13 +109,7 @@
   --control-height-lg: var(--neoverse-action-height-lg);
   --dock-viewport-clearance: 1.2rem;
   --dock-compact-breakpoint: 32.5rem;
-  --dock-height: calc(
-    var(--neoverse-control-surface-group-height) +
-    var(--neoverse-control-surface-padding-block) +
-    var(--neoverse-control-surface-padding-block) +
-    var(--neoverse-border-width-thin) +
-    var(--neoverse-border-width-thin)
-  );
+  --dock-height: var(--neoverse-dock-inline-height-md);
   --footer-track-height: 1.2rem;
   --dock-footer-gap: clamp(0.8rem, 1.8dvh, 1.25rem);
   --bottom-chrome-edge-space: calc(env(safe-area-inset-bottom, 0px) + clamp(0.7rem, 1.6dvh, 1.1rem));

@@ -110,11 +110,7 @@ const formatArticleDate = (value: string | null) => {
           </header>
 
           <div class="project-card__preview-content loading-swap">
-          <Transition
-            name="nv"
-            @before-leave="($event as HTMLElement).inert = true"
-            @before-enter="($event as HTMLElement).inert = false"
-          >
+          <Transition name="nv">
           <div v-if="loading || skeleton" key="loading" v-bind="presence('fade')" class="project-card__preview-skeleton" aria-hidden="true">
             <ol v-if="project.id === 'docs'" class="project-card__docs-list project-card__preview-loading">
               <li v-for="row in docsLoadingRows" :key="row" class="project-card__loading-row" aria-hidden="true">
@@ -194,6 +190,8 @@ const formatArticleDate = (value: string | null) => {
 </template>
 
 <style scoped>
+@reference "@neoverse-ui/tailwind/theme.css";
+
 .project-card {
   --project-card-gutter: clamp(0.85rem, 1.3vw, 1.15rem);
   --project-card-lift: var(--neoverse-space-1);
@@ -210,10 +208,6 @@ const formatArticleDate = (value: string | null) => {
 }
 .project-card:not(.project-card--skeleton):active {
   transform: translateY(0) scale(var(--neoverse-surface-interactive-active-scale));
-}
-.project-card:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
-  outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
-  outline-offset: var(--neoverse-focus-ring-offset);
 }
 @media (prefers-reduced-motion: reduce) {
   .project-card {
@@ -286,10 +280,14 @@ const formatArticleDate = (value: string | null) => {
   color: inherit;
   text-decoration: none;
 }
-.project-card__preview a:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
-  border-radius: var(--radius-control-inner);
-  outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
-  outline-offset: var(--neoverse-focus-ring-offset);
+.project-card__preview a {
+  @variant ui-focus-visible {
+    border-radius: var(--radius-control-inner);
+
+    & .project-card__preview-title {
+      color: var(--accent-primary);
+    }
+  }
 }
 .project-card__article-list time {
   color: var(--text-muted);
@@ -323,7 +321,7 @@ const formatArticleDate = (value: string | null) => {
 .project-card__loading-line--title { width: 42%; height: 0.68rem; }
 .project-card__loading-line--description { width: 78%; }
 .project-card__loading-line--date { width: 24%; height: 0.5rem; }
-.project-card__preview a:is(:hover, :focus-visible:not(:where([data-neoverse-focus-origin='pointer']))) .project-card__preview-title {
+.project-card__preview a:hover .project-card__preview-title {
   color: var(--accent-primary);
 }
 .project-card__preview-unavailable {

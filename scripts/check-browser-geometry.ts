@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { installCssZoomGeometry } from '@neoverse-ui/overlay-runtime';
 import { chromium } from '@playwright/test';
-import { installCssZoomGeometry } from '../app/utils/browserGeometry';
 
 // VS Code's built-in Browser disables StandardizedBrowserZoom. Exercise that
 // exact engine setting as well as Chromium's default coordinate behavior.

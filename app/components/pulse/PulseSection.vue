@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { captureLayoutHandoff, prefersReducedMotion } from '@neoverse-ui/motion';
-import { UiAction, UiBadge, UiEmptyState } from '@neoverse-ui/vue';
+import {
+  attachLayoutHandoff,
+  cancelLayoutHandoff,
+  captureLayoutHandoff,
+  prefersReducedMotion,
+} from '@neoverse-ui/motion';
+import { presence, UiAction, UiBadge, UiEmptyState } from '@neoverse-ui/vue';
 import { SITE } from '#shared/constants';
 import type { GithubPulse } from '#shared/types/github';
-import { cancelLayoutHandoff, playLayoutHandoff } from '~/utils/layoutHandoff';
 import IconLucideCloudOff from '~icons/lucide/cloud-off';
 
 const props = defineProps<{ pulse: GithubPulse; loading: boolean; error?: boolean; skeleton?: boolean }>();
@@ -12,6 +16,7 @@ const appLink = resolveComponent('NuxtLink');
 const { t, locale } = useI18n();
 const localePath = useLocalePath();
 const panel = useTemplateRef<HTMLElement>('panel');
+const statePresence = presence('fade', undefined, { contentReveal: true });
 const { isRouteTransitioning } = useRouteTransitionState();
 
 // The request can settle after the app shell has already handed off to Pulse.
@@ -26,7 +31,7 @@ watch(
     const previous = captureLayoutHandoff(root);
     await nextTick();
     if (panel.value === root && props.loading === loading && !isRouteTransitioning.value)
-      playLayoutHandoff(root, previous);
+      attachLayoutHandoff(root, previous);
   },
 );
 onBeforeUnmount(() => cancelLayoutHandoff(panel.value));
@@ -66,13 +71,10 @@ const updatedLabel = computed(() => {
       data-neoverse-layout-handoff="pulse-state"
       data-neoverse-layout-handoff-resize
     >
-      <Transition
-        name="pulse-state"
-        @before-leave="($event as HTMLElement).inert = true"
-        @before-enter="($event as HTMLElement).inert = false"
-      >
+      <Transition name="nv">
         <UiEmptyState
           v-if="!loading && pulse.source === 'unavailable'"
+          v-bind="statePresence"
           class="pulse-panel__empty"
           variant="default"
           :title="t(error ? 'pulse.errorTitle' : 'pulse.unavailableTitle')"
@@ -109,7 +111,7 @@ const updatedLabel = computed(() => {
             </UiAction>
           </template>
         </UiEmptyState>
-        <div v-else class="pulse-panel__body">
+        <div v-else v-bind="statePresence" class="pulse-panel__body">
           <PulseContributionLandscape :contributions="pulse.contributions" :loading="loading" />
           <PulseContributionProjects
             :commits="pulse.recentCommits"
@@ -131,31 +133,16 @@ const updatedLabel = computed(() => {
 .pulse-panel > .panel-header,
 .pulse-panel__state { width: 100%; max-width: var(--focus-content-max); margin-inline: auto; }
 .pulse-panel__body { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: clamp(0.85rem, 1.6svh, 1.15rem); }
-/* Keep real glass ancestors fully opaque; only their foreground changes fade.
-   The incoming state alone determines layout while the outgoing copy retires. */
-.pulse-state-enter-active {
-  --pulse-state-duration: var(--motion-loading-reveal);
-  --pulse-state-direction: normal;
-  --pulse-state-easing: var(--motion-ease-emphasized);
-  transition: visibility var(--pulse-state-duration) step-start;
-}
-.pulse-state-leave-active {
-  position: absolute;
-  inset: 0 0 auto;
-  --pulse-state-duration: var(--motion-loading-exit);
-  --pulse-state-direction: reverse;
-  --pulse-state-easing: var(--motion-ease-standard);
-  transition: visibility var(--pulse-state-duration) step-end;
-  pointer-events: none;
-}
-.pulse-state-enter-from,
-.pulse-state-leave-to { visibility: hidden; }
-:is(.pulse-state-enter-active, .pulse-state-leave-active) :deep(:is(.ui-empty-state__icon, .ui-empty-state__content, .ui-empty-state__action, .contribution-card__header-main, .contribution-card__chart-content > .loading-swap, .contribution-stats, .activity-column > h3, .activity-column > .loading-swap, .repository-pulse__header)) {
-  animation: boot-content-reveal var(--pulse-state-duration) var(--pulse-state-easing) var(--pulse-state-direction) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pulse-state-enter-active,
-  .pulse-state-leave-active { --pulse-state-duration: var(--motion-reduced-feedback); }
+.pulse-panel__state > .nv-leave-active { inset: 0 0 auto; overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-panel__state > .nv-enter-active {
+    --neoverse-motion-enter-duration: var(--motion-loading-reveal);
+    --neoverse-motion-enter-easing: var(--motion-ease-emphasized);
+  }
+  .pulse-panel__state > .nv-leave-active {
+    --neoverse-motion-exit-duration: var(--motion-loading-exit);
+    --neoverse-motion-exit-easing: var(--motion-ease-standard);
+  }
 }
 .pulse-panel__empty {
   width: 100%;

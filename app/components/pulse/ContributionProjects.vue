@@ -57,12 +57,8 @@ const formatPercentage = (ratio: number) =>
   <div class="activity-grid">
     <UiCard as="section" surface="glass-elevated" class="activity-column" aria-labelledby="recent-commits-title">
       <h2 id="recent-commits-title">{{ t('pulse.projects.commitsTitle') }}</h2>
-      <div class="loading-swap">
-        <Transition
-          name="nv"
-          @before-leave="($event as HTMLElement).inert = true"
-          @before-enter="($event as HTMLElement).inert = false"
-        >
+      <div class="loading-swap" data-neoverse-content-reveal>
+        <Transition name="nv">
           <div v-if="loading" key="commits-loading" v-bind="presence('fade')" class="activity-list" aria-hidden="true">
             <div v-for="row in 3" :key="row" class="activity-row activity-row--skeleton">
               <UiSkeleton variant="circle" width="0.58rem" height="0.58rem" class="activity-row__skeleton-dot" />
@@ -106,17 +102,13 @@ const formatPercentage = (ratio: number) =>
     </UiCard>
 
     <UiCard as="section" surface="glass-elevated" class="activity-column" aria-labelledby="repository-pulse-title">
-      <header class="repository-pulse__header">
+      <header class="repository-pulse__header" data-neoverse-content-reveal>
         <h2 id="repository-pulse-title">{{ t('pulse.repositoryPulse.title') }}</h2>
         <span>{{ t('pulse.repositoryPulse.scope') }}</span>
       </header>
 
-      <div class="loading-swap">
-        <Transition
-          name="nv"
-          @before-leave="($event as HTMLElement).inert = true"
-          @before-enter="($event as HTMLElement).inert = false"
-        >
+      <div class="loading-swap" data-neoverse-content-reveal>
+        <Transition name="nv">
           <div v-if="loading" key="pulse-projects-loading" v-bind="presence('fade')">
             <!-- 静态文案直接展示，只为未知数值占位，避免满屏碎块。 -->
             <dl class="repository-metrics" aria-hidden="true">
@@ -206,6 +198,8 @@ const formatPercentage = (ratio: number) =>
 </template>
 
 <style scoped>
+@reference "@neoverse-ui/tailwind/theme.css";
+
 .activity-grid {
   display: grid;
   flex: none;
@@ -300,10 +294,10 @@ const formatPercentage = (ratio: number) =>
 .activity-row:hover .activity-row__external {
   transform: translate(0.08rem, -0.08rem);
 }
-.activity-row:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
-  border-radius: var(--radius-control);
-  outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
-  outline-offset: var(--neoverse-focus-ring-offset);
+.activity-row {
+  @variant ui-focus-visible {
+    border-radius: var(--radius-control);
+  }
 }
 .activity-row--skeleton {
   min-height: 3.98rem;

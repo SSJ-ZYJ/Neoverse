@@ -549,6 +549,8 @@ function stepDomain(delta: number, source: InteractionSource) {
 </template>
 
 <style scoped>
+@reference "@neoverse-ui/tailwind/theme.css";
+
 .focus-panel {
   display: flex;
   flex-direction: column;
@@ -816,10 +818,11 @@ function stepDomain(delta: number, source: InteractionSource) {
   content: '';
 }
 
-.orbit-beacon:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
-  border-radius: var(--radius-pill);
-  outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
-  outline-offset: 0.45rem;
+.orbit-beacon {
+  @variant ui-focus-visible {
+    border-radius: var(--radius-pill);
+    outline-offset: 0.45rem;
+  }
 }
 
 .orbit-beacon--mint { --beacon-tone: var(--accent-secondary); }
@@ -1077,19 +1080,21 @@ function stepDomain(delta: number, source: InteractionSource) {
   transform: scaleY(1);
 }
 
-.inspector-card:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
-  outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring);
-  outline-offset: var(--neoverse-focus-ring-offset);
-}
-
 @media (forced-colors: active) {
-  :is(.inspector-card:not(:focus-visible:not(:where([data-neoverse-focus-origin='pointer']))), .inspector-card__icon, .inspector-card__items li) {
-    outline: var(--inspector-rim-width) solid ButtonText;
-    outline-offset: calc(-1 * var(--inspector-rim-width));
+  .inspector-card {
+    @variant not-ui-focus-visible {
+      outline: var(--inspector-rim-width) solid ButtonText;
+      outline-offset: calc(-1 * var(--inspector-rim-width));
+
+      &.is-active {
+        outline-color: Highlight;
+      }
+    }
   }
 
-  .inspector-card.is-active:not(:focus-visible:not(:where([data-neoverse-focus-origin='pointer']))) {
-    outline-color: Highlight;
+  :is(.inspector-card__icon, .inspector-card__items li) {
+    outline: var(--inspector-rim-width) solid ButtonText;
+    outline-offset: calc(-1 * var(--inspector-rim-width));
   }
 }
 

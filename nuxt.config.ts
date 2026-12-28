@@ -1,18 +1,9 @@
-import type { FSWatcher } from 'node:fs';
-import { existsSync, readdirSync, watch } from 'node:fs';
-import { join } from 'node:path';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { scrollbarCriticalCss } from '@neoverse-ui/overlay-runtime';
+import { neoverseUi } from '@neoverse-ui/vue/vite';
 import tailwindcss from '@tailwindcss/vite';
 import Icons from 'unplugin-icons/vite';
-
-function collectDirectories(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  const directories = [dir];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name === 'node_modules') continue;
-    directories.push(...collectDirectories(join(dir, entry.name)));
-  }
-  return directories;
-}
 
 const criticalShellStyles = `
 html {
@@ -27,19 +18,7 @@ body {
   background: #050b14;
   color: #f4f8fc;
 }
-/* UiScrollbar mounts client-side. Hide the document's native rail from the
-   first SSR paint so hydration never changes the viewport's usable width.
-   This hides only the rail; wheel, touch and keyboard scrolling stay native. */
-html,
-body {
-  scrollbar-width: none;
-}
-html::-webkit-scrollbar,
-body::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
+${scrollbarCriticalCss}
 #__nuxt {
   min-height: 100vh;
   background-color: #050b14;
@@ -198,54 +177,20 @@ export default defineNuxtConfig({
   devServer: { port: 3006, host: 'localhost' },
   css: ['~/assets/css/main.css'],
   build: {
-    // Resolve Neoverse UI packages through Vite in development SSR instead of
-    // delegating to Node so extensionless ESM imports work and reloads do not
-    // pin pre-sync `@neoverse-ui/vue` copies in Node's ESM cache.
-    transpile: ['@neoverse-ui/glass-runtime', '@neoverse-ui/motion', '@neoverse-ui/vue'],
+    transpile: ['@neoverse-ui/glass-runtime', '@neoverse-ui/motion'],
   },
   modules: [
     '@nuxtjs/i18n',
-    (_options, nuxt) => {
-      if (!nuxt.options.dev) return;
-      const watchers: FSWatcher[] = [];
-      let restartTimer: ReturnType<typeof setTimeout> | undefined;
-      let restarting = false;
-
-      const closeWatchers = () => {
-        if (restartTimer !== undefined) {
-          clearTimeout(restartTimer);
-          restartTimer = undefined;
-        }
-        while (watchers.length > 0) watchers.pop()?.close();
-      };
-
-      const scheduleRestart = () => {
-        if (restarting) return;
-        if (restartTimer !== undefined) clearTimeout(restartTimer);
-        restartTimer = setTimeout(() => {
-          restartTimer = undefined;
-          restarting = true;
-          closeWatchers();
-          void nuxt.callHook('restart', { hard: true });
-        }, 250);
-      };
-
-      nuxt.hook('listen', () => {
-        closeWatchers();
-        const uiScope = join(nuxt.options.rootDir, 'node_modules', '@neoverse-ui');
-        if (!existsSync(uiScope)) return;
-        for (const entry of readdirSync(uiScope, { withFileTypes: true })) {
-          if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-          const distDir = join(uiScope, entry.name, 'dist');
-          for (const dir of collectDirectories(distDir)) {
-            const watcher = watch(dir, scheduleRestart);
-            watcher.on('error', () => undefined);
-            watchers.push(watcher);
-          }
-        }
+    async (_options, nuxt) => {
+      const ui = process.env.NEOVERSE_UI_ROOT;
+      if (!nuxt.options.dev || !ui) return;
+      // Only local development has a UI checkout, selected by NEOVERSE_UI_ROOT.
+      const entry = resolve(ui, 'scripts/sync/consumer-signal.ts');
+      const { watchConsumerSync } = await import(pathToFileURL(entry).href);
+      const stop = watchConsumerSync(nuxt.options.rootDir, () => {
+        void nuxt.callHook('restart', { hard: true });
       });
-
-      nuxt.hook('close', closeWatchers);
+      nuxt.hook('close', stop);
     },
   ],
   i18n: {
@@ -270,38 +215,10 @@ export default defineNuxtConfig({
     },
   },
   vite: {
-    optimizeDeps: {
-      // `@neoverse-ui/vue` ships a single ESM bundle whose only external import is `vue`.
-      // Excluding it prevents Vite from pinning a stale prebundle across `ui:sync` updates,
-      // which would otherwise mismatch SSR markup and synced CSS.
-      exclude: ['@neoverse-ui/vue'],
-    },
-    plugins: [
-      {
-        // Vite 8.4 deprecates `css.devSourcemap`, which Nuxt 4.7 still derives
-        // from `sourcemap.client` / `sourcemap.server`. Translate the value so
-        // development CSS sourcemaps keep working without the upstream warning.
-        name: 'neoverse:css-dev-sourcemap',
-        config(config) {
-          const cssSourcemap = config.css?.devSourcemap;
-          if (cssSourcemap === undefined || !config.css) return;
-          delete config.css.devSourcemap;
-          if (config.dev?.sourcemap === true) return;
-          config.dev ??= {};
-          if (typeof config.dev.sourcemap === 'object') {
-            config.dev.sourcemap.css ??= cssSourcemap;
-          } else {
-            config.dev.sourcemap = { js: true, css: cssSourcemap };
-          }
-        },
-      },
-      tailwindcss(),
-      Icons({ compiler: 'vue3' }),
-    ],
+    plugins: [neoverseUi(), tailwindcss(), Icons({ compiler: 'vue3' })],
   },
   postcss: {
-    // Tailwind 4 handles prefixing. Autoprefixer cannot parse the UI bundle's
-    // combined declaration + selector(::details-content) feature query.
+    // Tailwind 4 handles prefixing.
     plugins: { autoprefixer: false },
   },
   typescript: {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { cssTimeToMilliseconds } from '../app/utils/homeIntroTiming';
+import { cssTimeToMilliseconds } from '@neoverse-ui/motion';
 
 test('intro timing is unchanged when production CSS converts milliseconds to seconds', () => {
   for (const [development, production, milliseconds] of [

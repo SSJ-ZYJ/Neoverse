@@ -18,6 +18,8 @@ const { t } = useI18n();
 </template>
 
 <style scoped>
+@reference "@neoverse-ui/tailwind/theme.css";
+
 .site-footer {
   position: relative;
   z-index: 1;
@@ -48,8 +50,14 @@ const { t } = useI18n();
     background-color var(--motion-fast) var(--motion-ease-standard);
 }
 
-.site-footer__filing:hover,
-.site-footer__filing:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) {
+.site-footer__filing {
+  @variant ui-focus-visible {
+    color: var(--text-secondary);
+    background: var(--neoverse-control-hover-background);
+  }
+}
+
+.site-footer__filing:hover {
   color: var(--text-secondary);
   background: var(--neoverse-control-hover-background);
 }

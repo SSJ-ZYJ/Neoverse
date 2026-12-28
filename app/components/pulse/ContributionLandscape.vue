@@ -1,48 +1,17 @@
 <script setup lang="ts">
-import { presence, UiCard, UiEmptyState, UiSkeleton, UiTooltipSurface } from '@neoverse-ui/vue';
-import type { CSSProperties } from 'vue';
+import { attachEdgeSpringScroll } from '@neoverse-ui/motion';
+import { presence, UiCard, UiEmptyState, UiSkeleton, UiTooltipSurface, useAnchoredTooltip } from '@neoverse-ui/vue';
 import type { GithubPulse } from '#shared/types/github';
 
 const props = defineProps<{ contributions: GithubPulse['contributions']; loading: boolean }>();
 const { t, locale } = useI18n();
 type ContributionDay = GithubPulse['contributions']['days'][number];
-type DayTooltip = { day: ContributionDay; trigger: HTMLElement; style: CSSProperties };
-type ChartPointerAxis = 'pending' | 'horizontal' | 'vertical';
-type ChartPointerSession = {
-  pointerId: number;
-  startX: number;
-  startY: number;
-  lastX: number;
-  lastTimestamp: number;
-  startScrollLeft: number;
-  velocity: number;
-  axis: ChartPointerAxis;
-  dragged: boolean;
-};
 
-const CHART_DRAG_THRESHOLD = 6;
-const CHART_MIN_INERTIA_VELOCITY = 0.02;
-const CHART_EDGE_OFFSET_EPSILON = 0.2;
-const CHART_SPRING_VELOCITY_EPSILON = 0.02;
-const CHART_MOTION_DEFAULTS = {
-  edgeResistance: 0.28,
-  edgeMax: 52,
-  inertiaFriction: 0.92,
-  springFrequency: 0.012,
-};
-
-const activeTooltip = shallowRef<DayTooltip | null>(null);
+const { activeTrigger, triggerProps, tooltipProps, dismiss } = useAnchoredTooltip();
 const chartScroller = ref<HTMLElement | null>(null);
-const chartEdgeOffset = ref(0);
-const chartScrollerStyle = computed(() =>
-  chartEdgeOffset.value === 0
-    ? undefined
-    : { '--contribution-edge-transform': `translateX(${chartEdgeOffset.value}px)` },
-);
-let chartPointerSession: ChartPointerSession | null = null;
-let chartMotionFrame: number | undefined;
+const chartContent = ref<HTMLElement | null>(null);
+let detachScroll: (() => void) | undefined;
 let latestAlignmentFrame: number | undefined;
-let suppressChartClickUntil = 0;
 let chartInteractionStarted = false;
 let chartContentObserver: MutationObserver | undefined;
 let chartLayoutObserver: ResizeObserver | undefined;
@@ -82,297 +51,17 @@ const formatDayDate = (date: string) => dateFormatter.value.format(new Date(`${d
 const dayLabel = (day: ContributionDay) =>
   t('pulse.landscape.dayLabel', { count: day.count, date: formatDayDate(day.date) });
 
-function positionDayTooltip(day: ContributionDay, trigger: HTMLElement) {
-  const rect = trigger.getBoundingClientRect();
-  const chart = chartScroller.value?.getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const viewportWidth = document.documentElement.clientWidth;
-  if (
-    !chart ||
-    x < Math.max(0, chart.left) ||
-    x > Math.min(viewportWidth, chart.right) ||
-    rect.bottom <= 0 ||
-    rect.top >= window.innerHeight
-  ) {
-    clearDayTooltip();
-    return;
-  }
+const activeDay = computed(() => activeTrigger.value && cells.value[Number(activeTrigger.value.dataset.cellIndex)]);
 
-  activeTooltip.value = {
-    day,
-    trigger,
-    style: {
-      '--contribution-tooltip-x': `${x}px`,
-      '--contribution-tooltip-right': `${viewportWidth - x}px`,
-      top: `${rect.top}px`,
-    },
-  };
-}
-
-function showDayTooltip(day: ContributionDay, event: Event) {
-  const trigger = event.currentTarget;
-  if (!(trigger instanceof HTMLElement)) return;
-  if (event.type === 'focus') {
-    chartInteractionStarted = true;
-    cancelLatestAlignment();
-  }
-  positionDayTooltip(day, trigger);
-}
-
-function clearDayTooltip() {
-  activeTooltip.value = null;
-}
-
-function hideDayTooltip(event: Event) {
-  if (!activeTooltip.value || activeTooltip.value.trigger !== event.currentTarget) return;
-  if (event.type === 'mouseleave' && event.currentTarget === document.activeElement) return;
-  clearDayTooltip();
-}
-
-function onTooltipScroll() {
-  const tooltip = activeTooltip.value;
-  if (!tooltip) return;
-  if (tooltip.trigger.matches(":focus-visible:not(:where([data-neoverse-focus-origin='pointer']))")) {
-    positionDayTooltip(tooltip.day, tooltip.trigger);
-  } else {
-    clearDayTooltip();
-  }
-}
-
-function getChartMaxScroll(scroller: HTMLElement) {
-  return Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-}
-
-function readChartMotionToken(name: string, fallback: number) {
-  const scroller = chartScroller.value;
-  if (!scroller) return fallback;
-  const value = Number.parseFloat(getComputedStyle(scroller).getPropertyValue(name));
-  return Number.isFinite(value) ? value : fallback;
-}
-
-function getChartMotionConfig() {
-  return {
-    edgeResistance: readChartMotionToken('--pulse-heatmap-edge-resistance', CHART_MOTION_DEFAULTS.edgeResistance),
-    edgeMax: readChartMotionToken('--pulse-heatmap-edge-max-px', CHART_MOTION_DEFAULTS.edgeMax),
-    inertiaFriction: readChartMotionToken('--pulse-heatmap-inertia-friction', CHART_MOTION_DEFAULTS.inertiaFriction),
-    springFrequency: readChartMotionToken('--pulse-heatmap-spring-frequency', CHART_MOTION_DEFAULTS.springFrequency),
-  };
-}
-
-function getResistedChartOffset(distance: number, motion: ReturnType<typeof getChartMotionConfig>) {
-  const offset = distance * motion.edgeResistance;
-  return offset / (1 + Math.abs(offset) / motion.edgeMax);
-}
-
-function getChartEdgeVelocity(scrollVelocity: number, offset: number, motion: ReturnType<typeof getChartMotionConfig>) {
-  // Differentiate the resistance curve so release preserves the content's velocity.
-  return -scrollVelocity * motion.edgeResistance * (1 - Math.abs(offset) / motion.edgeMax) ** 2;
-}
-
-function setChartEdgeOffset(offset: number, maxOffset = getChartMotionConfig().edgeMax) {
-  chartEdgeOffset.value = Math.min(maxOffset, Math.max(-maxOffset, offset));
-}
-
-function cancelChartMotion() {
-  if (chartMotionFrame === undefined) return;
-  cancelAnimationFrame(chartMotionFrame);
-  chartMotionFrame = undefined;
+function startChartInteraction() {
+  chartInteractionStarted = true;
+  cancelLatestAlignment();
 }
 
 function cancelLatestAlignment() {
   if (latestAlignmentFrame === undefined) return;
   cancelAnimationFrame(latestAlignmentFrame);
   latestAlignmentFrame = undefined;
-}
-
-function startChartEdgeSpring(initialOffset: number, initialVelocity = 0) {
-  if (!chartScroller.value) return;
-
-  const motion = getChartMotionConfig();
-  cancelChartMotion();
-  const startedAt = performance.now();
-  const springTerm = initialVelocity + motion.springFrequency * initialOffset;
-
-  const step = (timestamp: number) => {
-    // Exact critically damped motion: continuous velocity, no oscillation,
-    // and the same return curve regardless of refresh rate or dropped frames.
-    const elapsed = Math.max(0, timestamp - startedAt);
-    const decay = Math.exp(-motion.springFrequency * elapsed);
-    const position = (initialOffset + springTerm * elapsed) * decay;
-    const velocity = (initialVelocity - motion.springFrequency * springTerm * elapsed) * decay;
-    setChartEdgeOffset(position, motion.edgeMax);
-
-    if (Math.abs(position) <= CHART_EDGE_OFFSET_EPSILON && Math.abs(velocity) <= CHART_SPRING_VELOCITY_EPSILON) {
-      setChartEdgeOffset(0, motion.edgeMax);
-      chartMotionFrame = undefined;
-      return;
-    }
-    chartMotionFrame = requestAnimationFrame(step);
-  };
-
-  setChartEdgeOffset(initialOffset, motion.edgeMax);
-  chartMotionFrame = requestAnimationFrame(step);
-}
-
-function startChartInertia(initialVelocity: number) {
-  const scroller = chartScroller.value;
-  if (!scroller || Math.abs(initialVelocity) < CHART_MIN_INERTIA_VELOCITY) {
-    setChartEdgeOffset(0);
-    return;
-  }
-
-  const motion = getChartMotionConfig();
-  cancelChartMotion();
-  let velocity = initialVelocity;
-  let lastTimestamp = performance.now();
-
-  const step = (timestamp: number) => {
-    const elapsed = Math.min(32, Math.max(1, timestamp - lastTimestamp));
-    lastTimestamp = timestamp;
-    velocity *= motion.inertiaFriction ** (elapsed / 16);
-    const maxScroll = getChartMaxScroll(scroller);
-    const nextScrollLeft = scroller.scrollLeft + velocity * elapsed;
-
-    if (nextScrollLeft < 0 || nextScrollLeft > maxScroll) {
-      const boundary = nextScrollLeft < 0 ? 0 : maxScroll;
-      const offset = getResistedChartOffset(boundary - nextScrollLeft, motion);
-      scroller.scrollLeft = boundary;
-      startChartEdgeSpring(offset, getChartEdgeVelocity(velocity, offset, motion));
-      return;
-    }
-
-    scroller.scrollLeft = nextScrollLeft;
-    if (Math.abs(velocity) < CHART_MIN_INERTIA_VELOCITY) {
-      chartMotionFrame = undefined;
-      return;
-    }
-    chartMotionFrame = requestAnimationFrame(step);
-  };
-
-  chartMotionFrame = requestAnimationFrame(step);
-}
-
-function setChartDragPosition(rawScrollLeft: number) {
-  const scroller = chartScroller.value;
-  if (!scroller) return;
-
-  const maxScroll = getChartMaxScroll(scroller);
-  const motion = getChartMotionConfig();
-  if (rawScrollLeft < 0) {
-    scroller.scrollLeft = 0;
-    setChartEdgeOffset(getResistedChartOffset(-rawScrollLeft, motion), motion.edgeMax);
-    return;
-  }
-  if (rawScrollLeft > maxScroll) {
-    scroller.scrollLeft = maxScroll;
-    setChartEdgeOffset(getResistedChartOffset(maxScroll - rawScrollLeft, motion), motion.edgeMax);
-    return;
-  }
-
-  scroller.scrollLeft = rawScrollLeft;
-  setChartEdgeOffset(0, motion.edgeMax);
-}
-
-function releaseChartPointer(event: PointerEvent) {
-  const scroller = chartScroller.value;
-  if (scroller?.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
-}
-
-function onChartPointerDown(event: PointerEvent) {
-  const scroller = chartScroller.value;
-  if (!scroller || getChartMaxScroll(scroller) <= 0 || (event.pointerType === 'mouse' && event.button !== 0)) return;
-
-  chartInteractionStarted = true;
-  cancelLatestAlignment();
-  cancelChartMotion();
-  const motion = getChartMotionConfig();
-  const offset = chartEdgeOffset.value;
-  const edgeDistance = offset / Math.max(0.01, 1 - Math.abs(offset) / motion.edgeMax) / motion.edgeResistance;
-  chartPointerSession = {
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    lastX: event.clientX,
-    lastTimestamp: performance.now(),
-    startScrollLeft: scroller.scrollLeft - edgeDistance,
-    velocity: 0,
-    axis: 'pending',
-    dragged: false,
-  };
-  scroller.setPointerCapture(event.pointerId);
-}
-
-function onChartPointerMove(event: PointerEvent) {
-  const scroller = chartScroller.value;
-  const session = chartPointerSession;
-  if (!scroller || !session || event.pointerId !== session.pointerId) return;
-
-  const deltaX = event.clientX - session.startX;
-  const deltaY = event.clientY - session.startY;
-  if (session.axis === 'pending') {
-    if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < CHART_DRAG_THRESHOLD) return;
-    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15) {
-      session.axis = 'vertical';
-      releaseChartPointer(event);
-      chartPointerSession = null;
-      return;
-    }
-    session.axis = 'horizontal';
-    clearDayTooltip();
-  }
-  if (session.axis !== 'horizontal') return;
-
-  event.preventDefault();
-  const timestamp = performance.now();
-  const elapsed = Math.min(64, Math.max(1, timestamp - session.lastTimestamp));
-  const scrollDelta = -(event.clientX - session.lastX);
-  const instantVelocity = scrollDelta / elapsed;
-  session.velocity = session.velocity * 0.7 + instantVelocity * 0.3;
-  session.lastX = event.clientX;
-  session.lastTimestamp = timestamp;
-  session.dragged = true;
-  setChartDragPosition(session.startScrollLeft - deltaX);
-}
-
-function finishChartPointer(event: PointerEvent, cancelled = false) {
-  const session = chartPointerSession;
-  if (!session || event.pointerId !== session.pointerId) return;
-
-  releaseChartPointer(event);
-  chartPointerSession = null;
-  if (session.axis !== 'horizontal') {
-    setChartEdgeOffset(0);
-    return;
-  }
-
-  if (session.dragged) suppressChartClickUntil = performance.now() + 180;
-  const edgeOffset = chartEdgeOffset.value;
-  const motion = getChartMotionConfig();
-  if (Math.abs(edgeOffset) > CHART_EDGE_OFFSET_EPSILON) {
-    const releaseVelocity = session.velocity * Math.exp(-(performance.now() - session.lastTimestamp) / 64);
-    startChartEdgeSpring(edgeOffset, cancelled ? 0 : getChartEdgeVelocity(releaseVelocity, edgeOffset, motion));
-    return;
-  }
-  if (cancelled) {
-    setChartEdgeOffset(0);
-    return;
-  }
-  startChartInertia(session.velocity);
-}
-
-function onChartPointerUp(event: PointerEvent) {
-  finishChartPointer(event);
-}
-
-function onChartPointerCancel(event: PointerEvent) {
-  finishChartPointer(event, true);
-}
-
-function onChartClick(event: MouseEvent) {
-  if (performance.now() >= suppressChartClickUntil) return;
-  suppressChartClickUntil = 0;
-  event.preventDefault();
-  event.stopPropagation();
 }
 
 function observeChartLayout() {
@@ -401,13 +90,13 @@ async function scrollToLatestContributions() {
 }
 
 onMounted(() => {
-  // The tooltip samples the composited page from a body portal, outside the
-  // card's backdrop/paint containment. Its coordinates are viewport-relative.
-  window.addEventListener('scroll', onTooltipScroll, true);
-  window.addEventListener('resize', clearDayTooltip);
   void scrollToLatestContributions();
   const scroller = chartScroller.value;
-  if (!scroller) return;
+  if (!scroller || !chartContent.value) return;
+  detachScroll = attachEdgeSpringScroll(scroller, chartContent.value, {
+    onPress: startChartInteraction,
+    onDragStart: dismiss,
+  });
   observeChartLayout();
   chartContentObserver = new MutationObserver(() => {
     observeChartLayout();
@@ -423,7 +112,7 @@ watch(
     () => columnCount.value,
   ],
   ([loading]) => {
-    clearDayTooltip();
+    dismiss();
     if (loading) chartInteractionStarted = false;
     void scrollToLatestContributions();
   },
@@ -431,9 +120,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onTooltipScroll, true);
-  window.removeEventListener('resize', clearDayTooltip);
-  cancelChartMotion();
+  detachScroll?.();
   cancelLatestAlignment();
   chartContentObserver?.disconnect();
   chartLayoutObserver?.disconnect();
@@ -443,7 +130,7 @@ onBeforeUnmount(() => {
 <template>
   <UiCard surface="glass-elevated" class="contribution-card">
     <div class="contribution-card__header">
-      <div class="contribution-card__header-main">
+      <div class="contribution-card__header-main" data-neoverse-content-reveal>
         <h2>{{ t('pulse.landscape.title') }}</h2>
         <span v-if="loading && contributions.scope === 'unavailable'" aria-hidden="true">
           <UiSkeleton variant="text" width="var(--neoverse-space-24)" />
@@ -461,20 +148,11 @@ onBeforeUnmount(() => {
       <div
         ref="chartScroller"
         class="contribution-card__chart scrollbar-immersive"
-        :style="chartScrollerStyle"
-        @click="onChartClick"
-        @pointerdown="onChartPointerDown"
-        @pointermove="onChartPointerMove"
-        @pointerup="onChartPointerUp"
-        @pointercancel="onChartPointerCancel"
+        @focusin="startChartInteraction"
       >
         <div class="contribution-card__chart-content">
-        <div class="loading-swap">
-        <Transition
-          name="nv"
-          @before-leave="($event as HTMLElement).inert = true"
-          @before-enter="($event as HTMLElement).inert = false"
-        >
+        <div ref="chartContent" class="loading-swap" data-neoverse-content-reveal>
+        <Transition name="nv">
           <div v-if="loading" key="loading" v-bind="presence('fade')" class="contribution-card__loading-chart" aria-hidden="true">
             <UiSkeleton class="contribution-card__chart-placeholder" variant="rect" />
             <span class="contribution-card__legend contribution-card__legend--chart">
@@ -515,10 +193,8 @@ onBeforeUnmount(() => {
                 :class="`level-${day.level}`"
                 :data-date="day.date"
                 :aria-label="dayLabel(day)"
-                @mouseenter="showDayTooltip(day, $event)"
-                @mouseleave="hideDayTooltip"
-                @focus="showDayTooltip(day, $event)"
-                @blur="hideDayTooltip"
+                :data-cell-index="index"
+                v-bind="triggerProps"
               />
               <span v-else class="contribution-day is-blank" aria-hidden="true" />
             </template>
@@ -542,7 +218,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <dl class="contribution-stats">
+      <dl class="contribution-stats" data-neoverse-content-reveal>
         <div>
           <dt>{{ t('pulse.stats.contributions') }}</dt>
           <Transition name="nv">
@@ -568,15 +244,9 @@ onBeforeUnmount(() => {
     </div>
 
     <Teleport to="body">
-      <UiTooltipSurface
-        v-if="activeTooltip"
-        class="contribution-tooltip"
-        :style="activeTooltip.style"
-        variant="accent"
-        aria-hidden="true"
-      >
-        <div :key="activeTooltip.day.date" v-bind="presence('veil')" class="nv-appear">
-          {{ dayLabel(activeTooltip.day) }}
+      <UiTooltipSurface v-if="activeDay" v-bind="tooltipProps" variant="accent">
+        <div :key="activeDay.date" v-bind="presence('veil')" class="nv-appear">
+          {{ dayLabel(activeDay) }}
         </div>
       </UiTooltipSurface>
     </Teleport>
@@ -604,7 +274,6 @@ onBeforeUnmount(() => {
 .contribution-card__chart { container-type: inline-size; display: grid; min-width: 0; align-content: center; overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0 0.4rem; scroll-behavior: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-y; user-select: none; contain: paint; }
 /* Keep the scroll extent fixed while only the clipped inner content rebounds. */
 .contribution-card__chart-content { --pulse-heatmap-cell-size: clamp(0.68rem, calc((100cqi - 52 * var(--pulse-heatmap-cell-gap) - 1px) / 53), 0.98rem); display: grid; width: max-content; min-width: 100%; overflow: clip; }
-.contribution-card__chart-content > .loading-swap { transform: var(--contribution-edge-transform, none); }
 /* 热力图单格尺寸有上限，不再让少量周数通过 1fr 撑满整行；
    全年数据保持接近原有密度，recent 降级态则按真实周数右对齐，窄屏继续横向滚动。 */
 .contribution-card__months, .contribution-grid { --contribution-gap: var(--pulse-heatmap-cell-gap); --contribution-cell-size: var(--pulse-heatmap-cell-size); }
@@ -624,7 +293,6 @@ onBeforeUnmount(() => {
 .contribution-card__loading-chart > .contribution-card__legend--chart { margin-top: 0.5rem; }
 .contribution-day { display: block; aspect-ratio: 1; border: 0; border-radius: min(var(--radius-xs), 25%); padding: 0; cursor: pointer; transition: filter var(--motion-fast) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
 .contribution-day:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 48%, transparent); transform: translateY(-1px); }
-.contribution-day:focus-visible:not(:where([data-neoverse-focus-origin='pointer'])) { outline: var(--neoverse-focus-ring-width) solid var(--neoverse-color-focus-ring); outline-offset: var(--neoverse-focus-ring-offset); }
 .contribution-day.is-blank { visibility: hidden; cursor: default; }
 .contribution-card__empty { min-height: 7rem; justify-content: center; }
 /* 统计横排三列：取代原右侧纵向 16.5rem 的高柱。 */
@@ -637,32 +305,6 @@ onBeforeUnmount(() => {
 /* The leaving value must not hold the statistics row open until fade-out ends. */
 .contribution-stats dd.nv-leave-active { position: absolute; inset: 0; overflow: hidden; }
 .contribution-stats div:last-child dd { color: var(--accent-primary); font-size: var(--text-stat-sm); letter-spacing: -0.03em; }
-.contribution-tooltip {
-  --contribution-tooltip-gutter: var(--neoverse-space-2);
-  --contribution-tooltip-inset: calc(var(--neoverse-tooltip-radius) + var(--neoverse-tooltip-arrow-size));
-  /* Shift only as far as the viewport requires; the pointer offsets by the same amount. */
-  --contribution-tooltip-anchor: clamp(
-    calc(100% - var(--contribution-tooltip-right) + var(--contribution-tooltip-gutter)),
-    50%,
-    calc(var(--contribution-tooltip-x) - var(--contribution-tooltip-gutter))
-  );
-  --ui-tooltip-arrow-left: clamp(
-    var(--contribution-tooltip-inset),
-    var(--contribution-tooltip-anchor),
-    calc(100% - var(--contribution-tooltip-inset))
-  );
-  position: fixed;
-  left: var(--contribution-tooltip-x);
-  z-index: var(--neoverse-layout-layer-overlay);
-  inline-size: max-content;
-  max-inline-size: calc(100% - 2 * var(--contribution-tooltip-gutter));
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  transform: translate(
-    calc(-1 * var(--contribution-tooltip-anchor)),
-    calc(-100% + var(--neoverse-tooltip-arrow-offset) - var(--neoverse-space-1))
-  );
-}
 /* 容器够宽时：统计竖排到热力图右侧，避免下方大片留白。 */
 @container contribution-card (min-width: 56rem) {
   .contribution-card__body { grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }

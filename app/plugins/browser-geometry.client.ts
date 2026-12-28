@@ -1,4 +1,4 @@
-import { installCssZoomGeometry } from '../utils/browserGeometry';
+import { installCssZoomGeometry } from '@neoverse-ui/overlay-runtime';
 
 export default defineNuxtPlugin({
   name: 'browser-geometry',

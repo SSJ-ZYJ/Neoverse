@@ -1,16 +1,7 @@
 <script setup lang="ts">
-import {
-  animateAppearanceChange,
-  animateLayoutWidths,
-  captureLayoutWidths,
-  type LayoutWidthAnimation,
-  type LayoutWidthSample,
-  prefersReducedMotion,
-} from '@neoverse-ui/motion';
-// biome-ignore lint/style/useImportType: UiNavigationItem renders in the Vue template.
-import { UiDock, UiNavigationItem, UiSegmentedControl } from '@neoverse-ui/vue';
+import { animateAppearanceChange } from '@neoverse-ui/motion';
+import { UiDock, UiNavigationItem, UiSegmentedControl, useDockSelection } from '@neoverse-ui/vue';
 import type { Component } from 'vue';
-import type { ViewId } from '#shared/constants';
 import { NAV_ITEMS } from '#shared/constants';
 import { localizedPath, viewPath } from '#shared/seo';
 import IconLucideActivity from '~icons/lucide/activity';
@@ -32,20 +23,13 @@ const attrs = useAttrs();
 const appLink = resolveComponent('NuxtLink');
 const router = useRouter();
 const { activeView } = useViewNavigation();
-const pendingView = shallowRef<ViewId>();
-const selectedView = computed(() => pendingView.value ?? activeView.value);
-let dockNavigationId = 0;
+const { selected: selectedView, navigate } = useDockSelection(activeView);
 
 async function navigateFromDock(event: MouseEvent, item: (typeof navItems)[number]) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
     return;
   event.preventDefault();
-  const navigation = ++dockNavigationId;
-  pendingView.value = item.id;
-  // Keep NuxtLink's native link behavior and prefetch. Only ordinary in-app clicks
-  // need a tracked push so a canceled request cannot clear a newer selection.
-  await router.push(localizedPath(item.path, requestedLocale.value)).catch(() => undefined);
-  if (navigation === dockNavigationId) pendingView.value = undefined;
+  await navigate(item.id, () => router.push(localizedPath(item.path, requestedLocale.value))).catch(() => undefined);
 }
 
 const { t, locale, setLocale, locales } = useI18n();
@@ -55,54 +39,12 @@ const currentLocale = computed<LocaleCode>(() => (locale.value === 'zh-CN' ? 'zh
 const alternateLocale = computed(() => (currentLocale.value === 'en' ? 'zh-CN' : 'en'));
 
 const compactNavigation = ref(false);
-const dockLinks = useTemplateRef<InstanceType<typeof UiNavigationItem>[]>('dockLinks');
-const dockWidthsMoving = ref(false);
-let dockWidthSamples: LayoutWidthSample[] | undefined;
-let dockWidthMotion: LayoutWidthAnimation | undefined;
 let compactNavigationQuery: MediaQueryList | undefined;
 const compactBreakpointToken = '--dock-compact-breakpoint';
 
-function cancelDockWidthMotion() {
-  dockWidthMotion?.cancel();
-  dockWidthMotion = undefined;
-  dockWidthSamples = undefined;
-  dockWidthsMoving.value = false;
-}
-
 function updateCompactNavigation(query: MediaQueryList | MediaQueryListEvent) {
-  if (compactNavigation.value !== query.matches) cancelDockWidthMotion();
   compactNavigation.value = query.matches;
 }
-
-watch(currentLocale, () => {
-  // Sample the visible widths before canceling an interrupted run.
-  const widths =
-    dockLinks.value && !compactNavigation.value && !prefersReducedMotion()
-      ? captureLayoutWidths(dockLinks.value.map((link) => link.$el as Element))
-      : undefined;
-  cancelDockWidthMotion();
-  if (!widths?.length) return;
-
-  dockWidthSamples = widths;
-  dockWidthsMoving.value = true;
-});
-
-watch(
-  currentLocale,
-  () => {
-    if (!dockWidthSamples) return;
-
-    // Start after Vue patches the labels but before the Dock's observers can
-    // measure their unanimated destination widths.
-    const motion = animateLayoutWidths(dockWidthSamples);
-    dockWidthSamples = undefined;
-    dockWidthMotion = motion;
-    void motion.finished.then(() => {
-      if (dockWidthMotion === motion) cancelDockWidthMotion();
-    });
-  },
-  { flush: 'post' },
-);
 
 onMounted(() => {
   const compactBreakpoint = getComputedStyle(document.documentElement).getPropertyValue(compactBreakpointToken).trim();
@@ -116,7 +58,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  cancelDockWidthMotion();
   compactNavigationQuery?.removeEventListener('change', updateCompactNavigation);
 });
 
@@ -167,14 +108,13 @@ async function selectLocale(value: string) {
     scale="md"
     :compact="compactNavigation"
     class="bottom-dock"
-    :class="{ 'bottom-dock--widths-moving': dockWidthsMoving }"
+    :width-motion-key="currentLocale"
     data-size-motion-ignore
     :aria-label="t('nav.aria')"
   >
     <UiNavigationItem
       v-for="item in navItems"
       :key="item.id"
-      ref="dockLinks"
       :as="appLink"
       :to="localizedPath(item.path, locale === 'zh-CN' ? 'zh-CN' : 'en')"
       :label="t(`nav.${item.id}`)"
@@ -209,8 +149,6 @@ async function selectLocale(value: string) {
 .bottom-dock {
   pointer-events: auto;
 }
-/* During reflow the selection plate follows the active item directly. */
-.bottom-dock--widths-moving { --neoverse-control-surface-indicator-duration: 0ms; }
 .bottom-dock__locale-fallback { color: inherit; }
 :global(html.neoverse-boot-active .bottom-dock__locale-fallback) { display: none; }
 :global(html:not(.neoverse-boot-active) .bottom-dock__language) { display: none; }

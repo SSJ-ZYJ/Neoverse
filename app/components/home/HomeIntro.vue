@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { cssTimeToMilliseconds } from '@neoverse-ui/motion';
 import { presence } from '@neoverse-ui/vue';
-import { cssTimeToMilliseconds } from '~/utils/homeIntroTiming';
 
 const props = defineProps<{ playing: boolean }>();
 const emit = defineEmits<{ reveal: []; complete: []; handoff: [] }>();

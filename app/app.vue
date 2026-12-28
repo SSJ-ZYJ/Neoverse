@@ -1,23 +1,22 @@
 <script setup lang="ts">
 import { createGlassRenderer } from '@neoverse-ui/glass-runtime';
-import { attachLayoutSizeMotion, captureLayoutHandoff, prefersReducedMotion } from '@neoverse-ui/motion';
+import {
+  attachLayoutHandoff,
+  attachLayoutSizeMotion,
+  cancelLayoutHandoff,
+  captureLayoutHandoff,
+  cssTimeToMilliseconds,
+  prefersReducedMotion,
+} from '@neoverse-ui/motion';
 import { presence, UiScrollbar } from '@neoverse-ui/vue';
 import { NAV_ITEMS } from '#shared/constants';
 import { localizedPath, viewPath } from '#shared/seo';
-import { cssTimeToMilliseconds } from '~/utils/homeIntroTiming';
-import { cancelLayoutHandoff, playLayoutHandoff } from '~/utils/layoutHandoff';
 
 const STARTUP_LOCALE_CODES = ['en', 'zh-CN'] as const;
 const { t, locale, loadLocaleMessages } = useI18n();
 const route = useRoute();
 const { isRouteTransitioning } = useRouteTransitionState();
 const viewContent = ref<HTMLElement | null>(null);
-// Persistent Neoverse-UI cards, surfaces, and controls opt into smooth size
-// motion through the shared marker contract; loading skeletons and the opening
-// intro keep their own choreography.
-const SIZE_MOTION_TARGETS =
-  '[data-neoverse-size-motion]:not(.dashboard-loading *, .home-intro *, [data-size-motion-ignore], [data-size-motion-ignore] *)';
-const SIZE_MOTION_LABELS = '[data-neoverse-size-motion-label]';
 
 const glassRenderer = import.meta.client ? createGlassRenderer() : undefined;
 let detachControlSizeMotion: (() => void) | undefined;
@@ -26,20 +25,7 @@ onMounted(() => {
   glassRenderer?.mount();
   const root = document.getElementById('__nuxt') ?? document.body;
   detachControlSizeMotion = attachLayoutSizeMotion(root, {
-    targets: SIZE_MOTION_TARGETS,
-    singleLineLabels: SIZE_MOTION_LABELS,
-    attributes: [
-      'class',
-      'data-size',
-      'data-scale',
-      'data-density',
-      'data-compact',
-      'data-variant',
-      'data-surface',
-      'data-empty-state-variant',
-      'data-orientation',
-      'hidden',
-    ],
+    exclude: '.dashboard-loading, .home-intro, [data-size-motion-ignore]',
   });
 });
 onBeforeUnmount(() => {
@@ -84,12 +70,11 @@ async function animateBootLayout(outgoing: Element) {
   const incoming = activePanel();
   if (!incoming || bootDisposed || navigation !== routeNavigationId) return;
 
-  playLayoutHandoff(incoming, previous);
+  attachLayoutHandoff(incoming, previous);
 }
 
 function retireLoadingLayer(el: Element) {
   if (bootRevealing.value && !document.hidden && !prefersReducedMotion()) void animateBootLayout(el);
-  el.setAttribute('inert', '');
   el.setAttribute('aria-hidden', 'true');
 }
 
@@ -464,7 +449,7 @@ onBeforeUnmount(() => {
     <SiteFooter />
   </div>
   <ClientOnly>
-    <UiScrollbar :refresh-key="route.fullPath" />
+    <UiScrollbar />
   </ClientOnly>
 </template>
 
@@ -502,7 +487,7 @@ html.neoverse-boot-active #__nuxt .bottom-chrome--booting {
 /* Fade only ordinary foreground copy. The fading skeleton supplies the
    full-page handoff without compositing any real glass surface or ancestor. */
 .app-view-stage--boot-revealed :is(.panel-title, .panel-description, .project-card__copy),
-.bottom-chrome--boot-revealed :is(svg, .ui-navigation-item__label, .ui-control-surface__indicator, .ui-segmented-control__option, .site-footer__filing) {
+.bottom-chrome--boot-revealed :is(svg, [data-neoverse-content-reveal], .site-footer__filing) {
   animation: boot-content-reveal var(--motion-loading-reveal) var(--motion-ease-emphasized) backwards;
 }
 @keyframes boot-content-reveal {
@@ -634,7 +619,7 @@ html.neoverse-boot-active .app-view-stage.app-view-stage--intro-pending .home-br
 html.route-transition-scroll-lock { overflow: hidden !important; }
 @media (prefers-reduced-motion: reduce) {
   .app-view-stage--boot-revealed :is(.panel-title, .panel-description, .project-card__copy),
-  .bottom-chrome--boot-revealed :is(svg, .ui-navigation-item__label, .ui-control-surface__indicator, .ui-segmented-control__option, .site-footer__filing) { animation-duration: var(--motion-reduced-feedback); }
+  .bottom-chrome--boot-revealed :is(svg, [data-neoverse-content-reveal], .site-footer__filing) { animation-duration: var(--motion-reduced-feedback); }
   .app-view-stage.app-view-stage--intro-played :is(.home-avatar, .home-panel__copy, .home-socials a),
   .app-view-stage .route-home-return :is(.home-panel__header, .home-avatar, .home-panel__copy, .home-socials a),
   .bottom-chrome--intro-reveal {
