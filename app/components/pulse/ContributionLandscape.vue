@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { attachEdgeSpringScroll } from '@neoverse-ui/motion';
-import { presence, UiCard, UiEmptyState, UiSkeleton, UiTooltipSurface, useAnchoredTooltip } from '@neoverse-ui/vue';
+import {
+  presence,
+  UiCard,
+  UiEmptyState,
+  UiScrollbar,
+  UiSkeleton,
+  UiTooltipSurface,
+  useAnchoredTooltip,
+} from '@neoverse-ui/vue';
 import type { GithubPulse } from '#shared/types/github';
 
 const props = defineProps<{ contributions: GithubPulse['contributions']; loading: boolean }>();
@@ -145,77 +153,74 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="contribution-card__body">
-      <div
-        ref="chartScroller"
-        class="contribution-card__chart scrollbar-immersive"
-        @focusin="startChartInteraction"
-      >
-        <div class="contribution-card__chart-content">
-        <div ref="chartContent" class="loading-swap" data-neoverse-content-reveal>
-        <Transition name="nv">
-          <div v-if="loading" key="loading" v-bind="presence('fade')" class="contribution-card__loading-chart" aria-hidden="true">
-            <UiSkeleton class="contribution-card__chart-placeholder" variant="rect" />
-            <span class="contribution-card__legend contribution-card__legend--chart">
-              {{ t('pulse.landscape.less') }}
-              <i v-for="level in 5" :key="level" :class="`level-${level - 1}`" />
-              {{ t('pulse.landscape.more') }}
-            </span>
-          </div>
-        <div
-          v-else-if="cells.length"
-          key="data"
-          v-bind="presence('fade')"
-          class="contribution-card__data-chart"
-          :style="{ '--contribution-columns': String(columnCount) }"
+      <div class="contribution-card__chart-port">
+        <section
+          ref="chartScroller"
+          class="contribution-card__chart"
+          :aria-label="t('pulse.landscape.gridAria')"
+          :tabindex="cells.length && !loading ? 0 : undefined"
+          @focusin="startChartInteraction"
         >
-          <div
-            class="contribution-card__months"
-            :style="{ '--contribution-columns': String(columnCount) }"
-            aria-hidden="true"
-          >
-            <span
-              v-for="month in months"
-              :key="month.key"
-              :class="{ 'is-trailing': month.column === columnCount }"
-              :style="{ '--month-column': String(month.column) }"
-            >{{ month.label }}</span>
+          <div class="contribution-card__chart-content">
+            <div ref="chartContent" class="loading-swap" data-neoverse-content-reveal>
+              <Transition name="nv">
+                <div v-if="loading" key="loading" v-bind="presence('fade')" class="contribution-card__loading-chart" aria-hidden="true">
+                  <UiSkeleton class="contribution-card__chart-placeholder" variant="rect" />
+                  <span class="contribution-card__legend contribution-card__legend--chart">
+                    {{ t('pulse.landscape.less') }}
+                    <i v-for="level in 5" :key="level" :class="`level-${level - 1}`" />
+                    {{ t('pulse.landscape.more') }}
+                  </span>
+                </div>
+                <div
+                  v-else-if="cells.length"
+                  key="data"
+                  v-bind="presence('fade')"
+                  class="contribution-card__data-chart"
+                  :style="{ '--contribution-columns': String(columnCount) }"
+                >
+                  <div class="contribution-card__months" aria-hidden="true">
+                    <span
+                      v-for="month in months"
+                      :key="month.key"
+                      :class="{ 'is-trailing': month.column === columnCount }"
+                      :style="{ '--month-column': String(month.column) }"
+                    >{{ month.label }}</span>
+                  </div>
+                  <div class="contribution-grid">
+                    <template v-for="(day, index) in cells" :key="day?.date ?? `blank-${index}`">
+                      <button
+                        v-if="day"
+                        type="button"
+                        class="contribution-day"
+                        :class="`level-${day.level}`"
+                        :data-date="day.date"
+                        :aria-label="dayLabel(day)"
+                        :data-cell-index="index"
+                        v-bind="triggerProps"
+                      />
+                      <span v-else class="contribution-day is-blank" aria-hidden="true" />
+                    </template>
+                  </div>
+                  <span class="contribution-card__legend contribution-card__legend--chart" aria-hidden="true">
+                    {{ t('pulse.landscape.less') }}
+                    <i v-for="level in 5" :key="level" :class="`level-${level - 1}`" />
+                    {{ t('pulse.landscape.more') }}
+                  </span>
+                </div>
+                <UiEmptyState
+                  v-else
+                  key="empty"
+                  v-bind="presence('fade')"
+                  class="contribution-card__empty"
+                  variant="compact"
+                  :title="t('pulse.landscape.empty')"
+                />
+              </Transition>
+            </div>
           </div>
-          <div
-            class="contribution-grid"
-            :style="{ '--contribution-columns': String(columnCount) }"
-            :aria-label="t('pulse.landscape.gridAria')"
-          >
-            <template v-for="(day, index) in cells" :key="day?.date ?? `blank-${index}`">
-              <button
-                v-if="day"
-                type="button"
-                class="contribution-day"
-                :class="`level-${day.level}`"
-                :data-date="day.date"
-                :aria-label="dayLabel(day)"
-                :data-cell-index="index"
-                v-bind="triggerProps"
-              />
-              <span v-else class="contribution-day is-blank" aria-hidden="true" />
-            </template>
-          </div>
-          <span class="contribution-card__legend contribution-card__legend--chart" aria-hidden="true">
-            {{ t('pulse.landscape.less') }}
-            <i v-for="level in 5" :key="level" :class="`level-${level - 1}`" />
-            {{ t('pulse.landscape.more') }}
-          </span>
-        </div>
-        <UiEmptyState
-          v-else
-          key="empty"
-          v-bind="presence('fade')"
-          class="contribution-card__empty"
-          variant="compact"
-          :title="t('pulse.landscape.empty')"
-        />
-        </Transition>
-        </div>
-        </div>
+        </section>
+        <UiScrollbar :target="chartScroller" orientation="horizontal" />
       </div>
 
       <dl class="contribution-stats" data-neoverse-content-reveal>
@@ -255,7 +260,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 一屏压缩：日历格缩小、统计改横排三列、去掉大 min-height。宽容器时统计竖排到热力图右侧。 */
-.contribution-card { position: relative; container: contribution-card / inline-size; contain: paint; transform: translateZ(0); padding: clamp(0.85rem, 1.6vw, 1.35rem); }
+.contribution-card { position: relative; container: contribution-card / inline-size; padding: clamp(0.85rem, 1.6vw, 1.35rem); }
 .contribution-card__header { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.6rem 1.2rem; flex-wrap: wrap; }
 .contribution-card__header-main { min-width: 0; }
 .contribution-card__header h2 { margin: 0; color: var(--text-primary); font-size: var(--text-card-title); font-weight: var(--weight-bold); letter-spacing: -0.04em; }
@@ -271,7 +276,8 @@ onBeforeUnmount(() => {
 .level-3 { background: color-mix(in srgb, var(--accent-secondary) 66%, var(--accent-primary)); }
 .level-4 { background: color-mix(in srgb, var(--accent-primary) 78%, var(--accent-secondary)); }
 .contribution-card__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(0.7rem, 1.4vw, 1.1rem); margin-top: clamp(0.7rem, 1.4vw, 1.05rem); }
-.contribution-card__chart { container-type: inline-size; display: grid; min-width: 0; align-content: center; overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0 0.4rem; scroll-behavior: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-y; user-select: none; contain: paint; }
+.contribution-card__chart-port { position: relative; display: grid; min-width: 0; }
+.contribution-card__chart { container-type: inline-size; display: grid; min-width: 0; align-content: center; overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0 0.4rem; overscroll-behavior-x: contain; touch-action: pan-y; user-select: none; }
 /* Keep the scroll extent fixed while only the clipped inner content rebounds. */
 .contribution-card__chart-content { --pulse-heatmap-cell-size: clamp(0.68rem, calc((100cqi - 52 * var(--pulse-heatmap-cell-gap) - 1px) / 53), 0.98rem); display: grid; width: max-content; min-width: 100%; overflow: clip; }
 /* 热力图单格尺寸有上限，不再让少量周数通过 1fr 撑满整行；
@@ -287,6 +293,10 @@ onBeforeUnmount(() => {
 @container contribution-card (max-width: 40rem) {
   .contribution-card__legend--header { display: flex; }
   .contribution-card__legend--chart { display: none; }
+  /* The legend no longer separates the last row of buttons from the scrollbar. */
+  .contribution-card__data-chart {
+    padding-block-end: calc(var(--neoverse-scrollbar-overlay-inset-inline) + var(--neoverse-scrollbar-immersive-size));
+  }
 }
 .contribution-card__loading-chart { display: grid; min-width: 0; align-content: center; }
 .contribution-card__chart-placeholder { height: calc(7 * var(--pulse-heatmap-cell-size) + 6 * var(--pulse-heatmap-cell-gap)); }

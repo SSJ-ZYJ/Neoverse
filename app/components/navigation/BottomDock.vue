@@ -92,7 +92,8 @@ async function selectLocale(value: string) {
           await setLocale(appliedLocale);
           await nextTick();
         },
-        { kind: 'locale' },
+        // Routes use WAAPI, not named View Transition snapshots.
+        { kind: 'locale', hasNamedElements: false },
       );
       if (!stillInView() || requestedLocale.value === appliedLocale) break;
     }
@@ -109,7 +110,6 @@ async function selectLocale(value: string) {
     :compact="compactNavigation"
     class="bottom-dock"
     :width-motion-key="currentLocale"
-    data-size-motion-ignore
     :aria-label="t('nav.aria')"
   >
     <UiNavigationItem

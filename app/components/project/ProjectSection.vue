@@ -108,10 +108,7 @@ function setPracticeLinkUnderlineOrigin(event: MouseEvent) {
           <template v-else>
             <div class="project-panel__practice-top">
               <span class="project-panel__practice-category">{{ t(`projects.practice.${project.id}.category`) }}</span>
-              <span class="project-panel__practice-status">
-                <UiBadge class="project-panel__practice-status-sizer" variant="neutral" size="sm" aria-hidden="true" data-size-motion-ignore>{{ t(`projects.practiceStatus.${project.status}`) }}</UiBadge>
-                <UiBadge class="project-panel__practice-status-badge" variant="neutral" size="sm">{{ t(`projects.practiceStatus.${project.status}`) }}</UiBadge>
-              </span>
+              <UiBadge variant="neutral" size="sm">{{ t(`projects.practiceStatus.${project.status}`) }}</UiBadge>
             </div>
             <h2>{{ t(`projects.practice.${project.id}.title`) }}</h2>
             <p>{{ t(`projects.practice.${project.id}.description`) }}</p>
@@ -195,9 +192,6 @@ function setPracticeLinkUnderlineOrigin(event: MouseEvent) {
 .project-panel__practice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: clamp(0.75rem, 1.4vw, 1.15rem); }
 .project-panel__practice-card { display: flex; min-width: 0; min-height: 16rem; flex-direction: column; gap: 0.8rem; padding: clamp(1.25rem, 1.7vw, 1.5rem); }
 .project-panel__practice-top { display: flex; min-width: 0; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.project-panel__practice-status { position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; }
-.project-panel__practice-status-sizer { visibility: hidden; pointer-events: none; }
-.project-panel__practice-status-badge { position: absolute; right: 0; }
 .project-panel__practice-category { min-width: 0; flex: 1 1 auto; color: var(--accent-primary); font-size: var(--text-xs); font-weight: var(--weight-semibold); line-height: 1.35; }
 .project-panel__practice-footer { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .project-panel__practice-links { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.8rem; }

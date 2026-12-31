@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { motionRoles } from '@neoverse-ui/motion';
-import { presence, UiBadge, UiCard, UiIconButton, UiSkeleton, UiSurface } from '@neoverse-ui/vue';
+import { presence, UiCard, UiIconButton, UiScrollbar, UiSkeleton, UiSurface, UiTag } from '@neoverse-ui/vue';
 import { BLOG_PREVIEW_LIMIT, type ProjectIcon, type ProjectId, type ProjectTone } from '#shared/constants';
 import type { ProjectPreview } from '#shared/types/projects';
 import IconLucideBookOpen from '~icons/lucide/book-open';
@@ -24,6 +24,7 @@ const props = withDefaults(
 );
 
 const { t, tm, rt, locale } = useI18n();
+const previewViewport = useTemplateRef<HTMLElement>('previewViewport');
 const translateMessage = rt as (message: unknown) => string;
 
 const copy = computed(() => {
@@ -100,8 +101,8 @@ const formatArticleDate = (value: string | null) => {
       <div class="project-card__preview">
         <UiSurface
           surface="inset"
+          radius="lg"
           class="project-card__preview-frame"
-          :aria-label="t('projects.preview.label', { title: copy.title })"
           :aria-busy="loading || skeleton"
         >
           <header class="project-card__preview-head">
@@ -109,51 +110,59 @@ const formatArticleDate = (value: string | null) => {
             <small>{{ projectHost }}</small>
           </header>
 
-          <div class="project-card__preview-content loading-swap">
-          <Transition name="nv">
-          <div v-if="loading || skeleton" key="loading" v-bind="presence('fade')" class="project-card__preview-skeleton" aria-hidden="true">
-            <ol v-if="project.id === 'docs'" class="project-card__docs-list project-card__preview-loading">
-              <li v-for="row in docsLoadingRows" :key="row" class="project-card__loading-row" aria-hidden="true">
-                <div>
-                  <UiSkeleton variant="rect" class="project-card__loading-line project-card__loading-line--title" />
-                  <UiSkeleton variant="rect" class="project-card__loading-line project-card__loading-line--description" />
+          <div class="project-card__preview-port">
+            <section
+              ref="previewViewport"
+              class="project-card__preview-content loading-swap ui-scrollbar-gutter"
+              :aria-label="t('projects.preview.label', { title: copy.title })"
+              :tabindex="skeleton ? undefined : 0"
+            >
+              <Transition name="nv">
+                <div v-if="loading || skeleton" key="loading" v-bind="presence('fade')" class="project-card__preview-skeleton" aria-hidden="true">
+                  <ol v-if="project.id === 'docs'" class="project-card__docs-list project-card__preview-loading">
+                    <li v-for="row in docsLoadingRows" :key="row" class="project-card__loading-row" aria-hidden="true">
+                      <div>
+                        <UiSkeleton variant="rect" class="project-card__loading-line project-card__loading-line--title" />
+                        <UiSkeleton variant="rect" class="project-card__loading-line project-card__loading-line--description" />
+                      </div>
+                    </li>
+                  </ol>
+                  <ol v-else class="project-card__article-list project-card__preview-loading">
+                    <li v-for="row in BLOG_PREVIEW_LIMIT" :key="row" class="project-card__loading-row" aria-hidden="true">
+                      <div>
+                        <UiSkeleton variant="rect" class="project-card__loading-line project-card__loading-line--date" />
+                        <UiSkeleton variant="rect" class="project-card__loading-line" />
+                      </div>
+                    </li>
+                  </ol>
                 </div>
-              </li>
-            </ol>
-            <ol v-else class="project-card__article-list project-card__preview-loading">
-              <li v-for="row in BLOG_PREVIEW_LIMIT" :key="row" class="project-card__loading-row" aria-hidden="true">
-                <div>
-                  <UiSkeleton variant="rect" class="project-card__loading-line project-card__loading-line--date" />
-                  <UiSkeleton variant="rect" class="project-card__loading-line" />
-                </div>
-              </li>
-            </ol>
-          </div>
 
-            <ol v-else-if="docsPreview && docsContent.length" key="docs" v-bind="presence('fade')" class="project-card__docs-list">
-              <li v-for="item in docsContent" :key="item.title">
-                <a :href="item.href" target="_blank" rel="noreferrer">
-                  <span class="project-card__preview-title">{{ item.featured ? t('projects.preview.afterwordTitle') : item.title }}</span>
-                  <span class="project-card__preview-description">{{ item.featured ? t('projects.preview.afterwordDescription') : item.description }}</span>
-                </a>
-              </li>
-            </ol>
+                <ol v-else-if="docsPreview && docsContent.length" key="docs" v-bind="presence('fade')" class="project-card__docs-list">
+                  <li v-for="item in docsContent" :key="item.title">
+                    <a :href="item.href" target="_blank" rel="noreferrer">
+                      <span class="project-card__preview-title">{{ item.featured ? t('projects.preview.afterwordTitle') : item.title }}</span>
+                      <span class="project-card__preview-description">{{ item.featured ? t('projects.preview.afterwordDescription') : item.description }}</span>
+                    </a>
+                  </li>
+                </ol>
 
-          <ol v-else-if="blogPreview?.source === 'rss'" key="blog" v-bind="presence('fade')" class="project-card__article-list">
-            <li v-for="article in blogPreview.articles" :key="`${article.title}:${article.publishedAt ?? ''}`">
-              <a :href="article.href" target="_blank" rel="noreferrer">
-                <time v-if="article.publishedAt" :datetime="article.publishedAt">
-                  {{ formatArticleDate(article.publishedAt) }}
-                </time>
-                <span class="project-card__preview-title">{{ article.title }}</span>
-              </a>
-            </li>
-          </ol>
+                <ol v-else-if="blogPreview?.source === 'rss'" key="blog" v-bind="presence('fade')" class="project-card__article-list">
+                  <li v-for="article in blogPreview.articles" :key="`${article.title}:${article.publishedAt ?? ''}`">
+                    <a :href="article.href" target="_blank" rel="noreferrer">
+                      <time v-if="article.publishedAt" :datetime="article.publishedAt">
+                        {{ formatArticleDate(article.publishedAt) }}
+                      </time>
+                      <span class="project-card__preview-title">{{ article.title }}</span>
+                    </a>
+                  </li>
+                </ol>
 
-          <p v-else key="unavailable" v-bind="presence('fade')" class="project-card__preview-unavailable" role="status">
-            {{ t('projects.preview.unavailable') }}
-          </p>
-          </Transition>
+                <p v-else key="unavailable" v-bind="presence('fade')" class="project-card__preview-unavailable" role="status">
+                  {{ t('projects.preview.unavailable') }}
+                </p>
+              </Transition>
+            </section>
+            <UiScrollbar v-if="!skeleton" :target="previewViewport" />
           </div>
         </UiSurface>
       </div>
@@ -162,13 +171,13 @@ const formatArticleDate = (value: string | null) => {
       <div class="project-card__tags">
         <template v-if="skeleton">
           <UiSkeleton
-            v-for="(tag, index) in copy.tags"
+            v-for="tag in copy.tags"
             :key="tag"
             variant="rect"
             class="project-card__tag-skeleton"
           />
         </template>
-        <UiBadge v-else v-for="tag in copy.tags" :key="tag" variant="neutral" size="sm">{{ tag }}</UiBadge>
+        <UiTag v-else v-for="tag in copy.tags" :key="tag" size="sm">{{ tag }}</UiTag>
       </div>
       <UiSkeleton v-if="skeleton" variant="rect" class="project-card__repo-skeleton" />
       <UiIconButton
@@ -201,20 +210,14 @@ const formatArticleDate = (value: string | null) => {
   padding: 0;
   transition: transform var(--project-card-motion-duration) var(--project-card-motion-easing);
 }
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .project-card:not(.project-card--skeleton):hover:not(:active) {
     transform: translateY(calc(var(--project-card-lift) * -1));
   }
 }
-.project-card:not(.project-card--skeleton):active {
-  transform: translateY(0) scale(var(--neoverse-surface-interactive-active-scale));
-}
-@media (prefers-reduced-motion: reduce) {
-  .project-card {
-    transition: none;
-  }
-  .project-card:is(:hover, :active) {
-    transform: none;
+@media (prefers-reduced-motion: no-preference) {
+  .project-card:not(.project-card--skeleton):active {
+    transform: translateY(0) scale(var(--neoverse-surface-interactive-active-scale));
   }
 }
 .project-card__repo-icon--filled { fill: currentColor; stroke: none; }
@@ -233,12 +236,16 @@ const formatArticleDate = (value: string | null) => {
 .project-card__preview-frame {
   position: relative;
   display: flex;
-  overflow: hidden;
   flex-direction: column;
-  border-radius: var(--radius-control);
   padding: clamp(0.65rem, 1.5vw, 0.95rem);
 }
-.project-card__preview-content { flex: 1; }
+.project-card__preview-port {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+}
 .project-card__preview-skeleton { display: flex; min-width: 0; flex-direction: column; }
 .project-card__preview-head {
   display: flex;
@@ -421,12 +428,6 @@ const formatArticleDate = (value: string | null) => {
     min-height: 0;
     grid-template-rows: minmax(0, 1fr);
     overflow-y: auto;
-    scrollbar-width: none;
-  }
-  .project-card__preview-content::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
   }
   .project-card__preview-skeleton {
     height: 100%;

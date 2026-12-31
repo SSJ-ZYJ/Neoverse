@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { createGlassRenderer } from '@neoverse-ui/glass-runtime';
+import { createGlassRenderer, surfaceOcclusionProps } from '@neoverse-ui/glass-runtime';
 import {
   attachLayoutHandoff,
   attachLayoutSizeMotion,
@@ -20,15 +20,31 @@ const viewContent = ref<HTMLElement | null>(null);
 
 const glassRenderer = import.meta.client ? createGlassRenderer() : undefined;
 let detachControlSizeMotion: (() => void) | undefined;
+const pageFitsViewport = ref(false);
+let pageVisibility: IntersectionObserver | undefined;
 
 onMounted(() => {
   glassRenderer?.mount();
-  const root = document.getElementById('__nuxt') ?? document.body;
-  detachControlSizeMotion = attachLayoutSizeMotion(root, {
-    exclude: '.dashboard-loading, .home-intro, [data-size-motion-ignore]',
+  // The Dock owns width motion. Track content updates in the page, not
+  // transient route classes, scrollbar positions or painted transforms.
+  const content = viewContent.value;
+  if (!content) return;
+  detachControlSizeMotion = attachLayoutSizeMotion(content, {
+    attributes: ['data-size', 'data-scale', 'data-density', 'data-variant', 'data-orientation'],
   });
+
+  // A scrolling page can pass under the non-Glass footer. Only opt into
+  // surface-only occlusion while the whole page fits above the reserved gutter.
+  pageVisibility = new IntersectionObserver(
+    ([entry]) => {
+      pageFitsViewport.value = entry?.intersectionRatio === 1;
+    },
+    { threshold: 1 },
+  );
+  pageVisibility.observe(content);
 });
 onBeforeUnmount(() => {
+  pageVisibility?.disconnect();
   detachControlSizeMotion?.();
   detachControlSizeMotion = undefined;
   glassRenderer?.destroy();
@@ -433,7 +449,9 @@ onBeforeUnmount(() => {
       @transition-end="completeCityTransition"
     />
     <div
-      ref="viewContent" class="app-view-content"
+      ref="viewContent"
+      class="app-view-content"
+      v-bind="pageFitsViewport && !isBooting ? surfaceOcclusionProps : undefined"
       :class="{ 'app-view-content--booting': isBooting }"
     >
       <NuxtPage :page-key="(page) => viewPath(page.path)" :transition="pageTransition" />
@@ -441,6 +459,7 @@ onBeforeUnmount(() => {
   </div>
   <div
     class="bottom-chrome"
+    v-bind="surfaceOcclusionProps"
     :class="{ 'bottom-chrome--booting': isBooting, 'bottom-chrome--intro-reveal': bottomChromeEntering, 'bottom-chrome--boot-revealed': bootRevealing }"
     @animationend="finishBottomChromeEnter"
     @animationcancel="finishBottomChromeEnter"
@@ -448,9 +467,7 @@ onBeforeUnmount(() => {
     <NavigationBottomDock />
     <SiteFooter />
   </div>
-  <ClientOnly>
-    <UiScrollbar />
-  </ClientOnly>
+  <UiScrollbar />
 </template>
 
 <style>

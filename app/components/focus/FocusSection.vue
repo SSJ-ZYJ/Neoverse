@@ -453,7 +453,6 @@ function stepDomain(delta: number, source: InteractionSource) {
           </span>
           <span class="focus-orbit__readout-label">{{ activeDomain.label }}</span>
           <UiBadge
-            class="focus-orbit__readout-stage"
             :variant="DOMAIN_BADGE_VARIANTS[activeDomain.tone]"
             size="sm"
           >{{ activeDomain.stageLabel }}</UiBadge>
@@ -987,12 +986,6 @@ function stepDomain(delta: number, source: InteractionSource) {
   white-space: nowrap;
 }
 
-.focus-orbit__readout--violet .focus-orbit__readout-stage {
-  --ui-badge-status: var(--readout-tone);
-  background: color-mix(in srgb, var(--readout-tone) 12%, var(--neoverse-badge-background));
-  color: var(--readout-tone);
-}
-
 /* ── 右侧：方向检视器栈 ──────────────────────────────────────── */
 .focus-inspector__list {
   display: flex;
@@ -1150,12 +1143,6 @@ function stepDomain(delta: number, source: InteractionSource) {
   flex: 0 0 auto;
   margin-left: auto;
   letter-spacing: 0.06em;
-}
-
-.inspector-card--violet .inspector-card__stage {
-  --ui-badge-status: var(--track-tone);
-  background: color-mix(in srgb, var(--track-tone) 12%, var(--neoverse-badge-background));
-  color: var(--track-tone);
 }
 
 /* 4 段离散阶段刻度槽：仅点亮当前所处阶段，避免进度条误读 */

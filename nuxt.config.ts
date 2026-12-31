@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { scrollbarCriticalCss } from '@neoverse-ui/overlay-runtime';
 import { neoverseUi } from '@neoverse-ui/vue/vite';
 import tailwindcss from '@tailwindcss/vite';
 import Icons from 'unplugin-icons/vite';
@@ -18,7 +17,6 @@ body {
   background: #050b14;
   color: #f4f8fc;
 }
-${scrollbarCriticalCss}
 #__nuxt {
   min-height: 100vh;
   background-color: #050b14;
